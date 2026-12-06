@@ -38,9 +38,11 @@ jobs:
           version: 10.33.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.9.0
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # web 빌드가 @qufox/shared-types 의 dist 를 import 하므로 먼저 빌드한다(ci.yml 빌드 게이트와 같음).
+      - run: pnpm --filter @qufox/shared-types build
       - name: Run DS stylesheet link smoke
         run: pnpm ds:smoke
 
@@ -63,7 +65,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.9.0
+          node-version-file: .nvmrc
           cache: pnpm
 
       # Turbo remote cache lives on disk between runs so integration
