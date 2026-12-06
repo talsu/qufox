@@ -11,6 +11,37 @@ import type { Redis } from 'ioredis';
 const ACCESS_TTL = 900; // 15m — qufox access JWT 와 동일
 const REFRESH_TTL = 7 * 24 * 60 * 60; // 7d — qufox refresh family 와 동일
 
+// 클라이언트별 ID 토큰 수명. OAuthClient.metadata.idTokenTtlSeconds(정수 초)로 지정하며,
+// 범위를 벗어나거나 정수가 아니면 무시하고 기본값(ACCESS_TTL)을 씁니다. 지정한 client 의
+// ID 토큰만 길어지고 다른 RP 와 access token 수명은 그대로입니다.
+export const ID_TOKEN_TTL_MIN = 60;
+export const ID_TOKEN_TTL_MAX = 366 * 24 * 60 * 60;
+
+/** metadata.idTokenTtlSeconds 가 허용 범위의 정수면 그 값, 아니면 undefined. */
+export function clientIdTokenTtl(
+  meta: Record<string, unknown> | null | undefined,
+): number | undefined {
+  const value = meta?.idTokenTtlSeconds;
+  if (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= ID_TOKEN_TTL_MIN &&
+    value <= ID_TOKEN_TTL_MAX
+  ) {
+    return value;
+  }
+  return undefined;
+}
+
+/** oidc-provider ttl.IdToken — client 메타 id_token_ttl 이 있으면 그 값, 없으면 ACCESS_TTL. */
+export function idTokenTtl(
+  _ctx: unknown,
+  _token: unknown,
+  client?: { id_token_ttl?: unknown } | null,
+): number {
+  return clientIdTokenTtl({ idTokenTtlSeconds: client?.id_token_ttl }) ?? ACCESS_TTL;
+}
+
 export interface OidcDeps {
   redis: Redis;
   loadClients: () => Promise<any[]>;
@@ -110,6 +141,8 @@ export async function buildConfiguration(deps: OidcDeps): Promise<Record<string,
     // RP 가 userinfo 왕복 없이 email/preferred_username 등으로 신원을 구성한다.
     conformIdTokenClaims: false,
     scopes: ['openid', 'offline_access', 'profile', 'email'],
+    // loadClients 가 검증한 metadata.idTokenTtlSeconds 를 id_token_ttl 로 싣는다(ttl.IdToken 참조).
+    extraClientMetadata: { properties: ['id_token_ttl'] },
     features: {
       devInteractions: { enabled: false }, // 자체 interaction(P1b) 사용 — 데모 UI 비활성
       revocation: { enabled: true },
@@ -142,7 +175,7 @@ export async function buildConfiguration(deps: OidcDeps): Promise<Record<string,
     },
     ttl: {
       AccessToken: ACCESS_TTL,
-      IdToken: ACCESS_TTL,
+      IdToken: idTokenTtl,
       RefreshToken: REFRESH_TTL,
       Session: REFRESH_TTL,
       Grant: REFRESH_TTL,

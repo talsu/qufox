@@ -11,7 +11,13 @@ import { CryptoService } from '../auth/services/crypto.service';
 import { AuthService } from '../auth/auth.service';
 import { logger } from '../common/logging/logger';
 import { esmImport } from './esm';
-import { buildConfiguration, getIssuer, isOidcEnabled, isSsoAdminEmail } from './oidc-config';
+import {
+  buildConfiguration,
+  clientIdTokenTtl,
+  getIssuer,
+  isOidcEnabled,
+  isSsoAdminEmail,
+} from './oidc-config';
 import { buildSsoApp } from './oidc-interaction';
 
 // back-channel logout URI 등 서버가 직접 호출하는 URL 의 SSRF 방어. https 스킴 + host 가
@@ -79,10 +85,7 @@ export class OidcProviderService implements OnModuleInit {
       this.ssoHandler = buildSsoApp(provider, this.authService, (clientId, userId) =>
         this.isApproved(clientId, userId),
       );
-      logger.info(
-        { issuer, clients: configuration.clients.length },
-        'OIDC IdP initialized',
-      );
+      logger.info({ issuer, clients: configuration.clients.length }, 'OIDC IdP initialized');
     } catch (err) {
       // ★보안(scanner): raw err 객체를 통째로 직렬화하지 않는다 — 초기화 실패 컨텍스트에
       // configuration(개인키 JWK 의 d 성분 등)이 딸려 로그에 남을 여지를 차단한다.
@@ -166,6 +169,10 @@ export class OidcProviderService implements OnModuleInit {
       };
       if (secret) {
         client.client_secret = secret;
+      }
+      const idTokenTtlSeconds = clientIdTokenTtl(meta);
+      if (idTokenTtlSeconds !== undefined) {
+        client.id_token_ttl = idTokenTtlSeconds;
       }
       // ★보안(scanner): back-channel logout 은 서버가 이 URI 로 직접 POST 한다 → SSRF 표면.
       // OAuthClient 는 운영자 DB INSERT 로만 등록되지만, https + 비-사설/비-loopback host 만

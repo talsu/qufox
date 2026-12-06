@@ -8,7 +8,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildConfiguration,
   buildJwks,
+  clientIdTokenTtl,
   getIssuer,
+  ID_TOKEN_TTL_MAX,
+  idTokenTtl,
   isOidcEnabled,
 } from './oidc-config';
 import { makeRedisAdapter } from './redis-adapter';
@@ -79,5 +82,49 @@ describe('oidc-config (task-078)', () => {
     expect(provider.issuer).toBe(ISSUER);
     expect(typeof provider.callback).toBe('function');
     expect(typeof provider.callback()).toBe('function');
+  });
+
+  it('clientIdTokenTtl 은 허용 범위의 정수 초만 받는다', () => {
+    expect(clientIdTokenTtl({ idTokenTtlSeconds: 31536000 })).toBe(31536000);
+    expect(clientIdTokenTtl({ idTokenTtlSeconds: 60 })).toBe(60);
+    expect(clientIdTokenTtl({ idTokenTtlSeconds: ID_TOKEN_TTL_MAX })).toBe(ID_TOKEN_TTL_MAX);
+    for (const bad of [59, ID_TOKEN_TTL_MAX + 1, 3600.5, '3600', null, -1, Number.NaN]) {
+      expect(clientIdTokenTtl({ idTokenTtlSeconds: bad })).toBeUndefined();
+    }
+    expect(clientIdTokenTtl({})).toBeUndefined();
+    expect(clientIdTokenTtl(null)).toBeUndefined();
+  });
+
+  it('idTokenTtl 은 client 지정값이 없으면 15분', () => {
+    expect(idTokenTtl(undefined, undefined, undefined)).toBe(900);
+    expect(idTokenTtl(undefined, undefined, { id_token_ttl: 'x' })).toBe(900);
+    expect(idTokenTtl(undefined, undefined, { id_token_ttl: 31536000 })).toBe(31536000);
+  });
+
+  it('provider 가 client 별 id_token_ttl 로 ID 토큰 수명을 정한다', async () => {
+    const mod = await esmImport('oidc-provider');
+    const Provider = mod.default ?? mod;
+    const base = {
+      redirect_uris: ['https://rp.test.local/cb'],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    };
+    const configuration = await buildConfiguration({
+      redis: {} as never,
+      loadClients: async () => [
+        { ...base, client_id: 'long-lived', id_token_ttl: 31536000 },
+        { ...base, client_id: 'default-rp' },
+      ],
+      loadAccountClaims: async () => null,
+    });
+    // 저장소 없이 정적 client 만 조회하도록 메모리 어댑터를 쓴다.
+    delete configuration.adapter;
+    const provider = new Provider(ISSUER, configuration);
+    const longLived = await provider.Client.find('long-lived');
+    const defaultRp = await provider.Client.find('default-rp');
+    expect(provider.IdToken.expiresIn(undefined, undefined, longLived)).toBe(31536000);
+    expect(provider.IdToken.expiresIn(undefined, undefined, defaultRp)).toBe(900);
+    expect(provider.AccessToken.expiresIn(undefined, undefined, longLived)).toBe(900);
   });
 });
