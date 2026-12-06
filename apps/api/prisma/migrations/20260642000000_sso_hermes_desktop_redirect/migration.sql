@@ -6,7 +6,7 @@
 -- 읽으므로 배포(재시작) 후 적용된다. 행이 없으면 0행(no-op). 이미 있으면 그대로(멱등).
 
 UPDATE "OAuthClient"
-   SET "redirectUris" = "redirectUris" || [https://hermes-desktop.qufox.com/auth/callback]::jsonb,
+   SET "redirectUris" = "redirectUris" || '["https://hermes-desktop.qufox.com/auth/callback"]'::jsonb,
        "updatedAt" = CURRENT_TIMESTAMP
- WHERE "clientId" = hermes-webapp
-   AND NOT ("redirectUris" @> [https://hermes-desktop.qufox.com/auth/callback]::jsonb);
+ WHERE "clientId" = 'hermes-webapp'
+   AND NOT ("redirectUris" @> '["https://hermes-desktop.qufox.com/auth/callback"]'::jsonb);
