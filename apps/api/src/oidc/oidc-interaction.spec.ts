@@ -81,7 +81,7 @@ describe('oidc interaction bridge (task-078)', () => {
       .send({ email: 'a@b.c', password: 'pw' });
 
     expect(res.status).toBe(200);
-    expect((authService.verifyCredentials as any)).toHaveBeenCalledWith(
+    expect(authService.verifyCredentials as any).toHaveBeenCalledWith(
       { email: 'a@b.c', password: 'pw' },
       expect.objectContaining({ ip: expect.any(String) }),
     );
@@ -137,4 +137,30 @@ describe('oidc interaction bridge (task-078)', () => {
     expect(res.status).toBe(200);
     expect(finished).toEqual([{ consent: { grantId: 'grant-1' } }]);
   });
+});
+it('requires the passkey before OIDC completion and rechecks client approval', async () => {
+  const { provider, finished } = makeProvider('login');
+  const auth = {
+    verifyCredentials: vi.fn(async () => ({ passkey: { challenge: 'fixture' } })),
+    completePasskey: vi.fn(async () => ({ id: 'user-1' })),
+  };
+  const approved = vi.fn(async () => true);
+  const app = buildSsoApp(provider, auth as unknown as AuthService, approved);
+  const post = (body: object) => request(app).post('/interaction/u1/login').type('form').send(body);
+  const res = await post({ email: 'a@example.invalid', password: 'fixture' });
+  expect(finished).toEqual([]);
+  expect(res.text).toContain('패스키');
+  expect(res.text).toContain('navigator.credentials.get');
+  expect(auth.verifyCredentials).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ interaction: 'u1' }),
+  );
+  await post({ challenge: 'fixture', credential: '{}' });
+  expect(auth.completePasskey).toHaveBeenCalledWith(
+    { challenge: 'fixture', credential: {} },
+    'u1',
+    expect.any(Function),
+  );
+  expect(approved).toHaveBeenCalledWith('skulk', 'user-1');
+  expect(finished).toEqual([{ login: { accountId: 'user-1' } }]);
 });

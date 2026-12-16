@@ -17,7 +17,7 @@ import {
   tryRestoreSession,
   MeResponse,
 } from '../../lib/api';
-import type { LoginRequest, SignupRequest } from '@qufox/shared-types';
+import type { SignupRequest } from '@qufox/shared-types';
 
 type Status = 'loading' | 'authenticated' | 'anonymous';
 
@@ -25,7 +25,7 @@ export type AuthContextValue = {
   status: Status;
   user: MeResponse | null;
   signup: (input: SignupRequest) => Promise<void>;
-  login: (input: LoginRequest) => Promise<void>;
+  login: (input: import('../../lib/api').LoginAttempt) => Promise<void>;
   logout: () => Promise<void>;
   // S66 (D13 / FR-W05b): "이미 인증했어요" → /auth/me 재조회로 emailVerified 갱신.
   // 갱신된 emailVerified 를 반환해 호출부가 즉시 진입 재시도 여부를 판단한다.

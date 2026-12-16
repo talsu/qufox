@@ -1,3 +1,5 @@
+import { Header } from '@nestjs/common';
+import { PasskeyService } from './passkey.service';
 import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type {
@@ -38,6 +40,7 @@ const COOKIE_PATH = '/';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly passkeys: PasskeyService,
     // S66 (D13 / FR-W05b): verify-email / resend-verification 처리.
     private readonly emailVerification: EmailVerificationService,
     // AUTH-3 (PRD D18 §5 / FR-AUTH-40~44): forgot-password / reset-password 처리.
@@ -140,6 +143,75 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.auth.login(dto, this.readMeta(req));
+    if ('passkey' in result) {
+      res.setHeader('Cache-Control', 'no-store');
+      return result;
+    }
+    return this.sendLogin(result, res);
+  }
+
+  @Public()
+  @Post('passkey/login')
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(200)
+  async passkeyLogin(
+    @Body() body: { challenge: string; credential?: unknown; recoveryCode?: string },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    this.checkPasskeyOrigin(req);
+    return this.sendLogin(await this.auth.loginWithPasskey(body, this.readMeta(req)), res);
+  }
+
+  private checkPasskeyOrigin(req: Request) {
+    if (!req.headers.origin || req.headers.origin !== process.env.PASSKEY_WEB_ORIGIN)
+      throw new DomainError(ErrorCode.AUTH_INVALID_TOKEN, 'origin not allowed');
+  }
+
+  @Get('passkey')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
+  passkeyStatus(@CurrentUser() user: CurrentUserPayload) {
+    return this.passkeys.status(user.id);
+  }
+
+  @Post('passkey/enroll')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
+  enroll(
+    @CurrentUser() user: CurrentUserPayload,
+    @Req() req: Request,
+    @Body() body: { password: string },
+  ) {
+    this.checkPasskeyOrigin(req);
+    return this.passkeys.enroll(user.id, body.password);
+  }
+
+  @Post('passkey/register')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
+  register(
+    @CurrentUser() user: CurrentUserPayload,
+    @Req() req: Request,
+    @Body() body: Parameters<PasskeyService['register']>[1],
+  ) {
+    this.checkPasskeyOrigin(req);
+    return this.passkeys.register(user.id, body);
+  }
+
+  @Post('passkey/activate')
+  @UseGuards(JwtAuthGuard)
+  @Header('Cache-Control', 'no-store')
+  activate(
+    @CurrentUser() user: CurrentUserPayload,
+    @Req() req: Request,
+    @Body() body: Parameters<PasskeyService['activate']>[1],
+  ) {
+    this.checkPasskeyOrigin(req);
+    return this.passkeys.activate(user.id, body);
+  }
+
+  private sendLogin(result: Awaited<ReturnType<AuthService['loginWithPasskey']>>, res: Response) {
     this.setRefreshCookie(res, result.refreshRaw, this.refreshTtlMs());
     return {
       accessToken: result.accessToken,

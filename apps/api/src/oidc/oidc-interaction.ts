@@ -46,7 +46,39 @@ function authErrorMessage(err: unknown): string {
 // icons)를 직접 link 하고 정규 심볼(brand-assets/svg/fox-symbol-dark.svg)을 쓴다 — 패밀리 전
 // 사이트가 보는 공용 로그인 얼굴이라 DS 단일 소스로 통일한다. helmet 우회 host 라 인라인 자동
 // 스타일 없음(클래스 + var(--token)만).
-function renderLogin(uid: string, clientId: string, error: string | null): string {
+function renderPasskey(options: { challenge: string }) {
+  return `<input type="hidden" name="challenge" value="${escapeHtml(options.challenge)}">
+ <input type="hidden" name="credential">
+ <button type="button" class="qf-btn qf-btn--primary" id="verify" data-options="${escapeHtml(JSON.stringify(options))}">패스키로 인증</button>
+ <p role="alert" id="failure"></p>
+ <details><summary>패스키를 잃어버렸나요?</summary>
+ <p>일회용 복구 코드를 사용하면 패스키가 해제됩니다. 로그인 후 내 계정에서 다시 등록하세요.</p>
+ <input class="qf-input" aria-label="복구 코드" name="recoveryCode" type="password" autocomplete="off" required>
+ <button class="qf-btn" type="submit">패스키 해제 후 로그인</button></details>
+ <script>
+ const button=document.getElementById('verify');
+ button.onclick=async()=>{
+ try{
+ const options=JSON.parse(button.dataset.options);
+ const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+ const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+ options.challenge=decode(options.challenge);
+ for(const item of options.allowCredentials)item.id=decode(item.id);
+ const key=await navigator.credentials.get({publicKey:options});
+ const r=key.response;
+ button.form.elements.credential.value=JSON.stringify({id:key.id,rawId:encode(key.rawId),type:key.type,clientExtensionResults:key.getClientExtensionResults(),response:{authenticatorData:encode(r.authenticatorData),clientDataJSON:encode(r.clientDataJSON),signature:encode(r.signature),userHandle:r.userHandle?encode(r.userHandle):undefined}});
+ button.form.elements.recoveryCode.disabled=true;
+ button.form.submit();
+ }catch{document.getElementById('failure').textContent='패스키 인증이 취소되었거나 지원되지 않습니다. 다시 시도하세요.'}
+ };
+ </script>`;
+}
+function renderLogin(
+  uid: string,
+  clientId: string,
+  error: string | null,
+  passkey?: { challenge: string },
+): string {
   const safeUid = escapeHtml(uid);
   const safeClient = escapeHtml(clientId ?? '');
   const sub = safeClient
@@ -83,6 +115,10 @@ function renderLogin(uid: string, clientId: string, error: string | null): strin
       </div>
       ${errorHtml}
       <form method="post" action="/interaction/${safeUid}/login" autocomplete="on" style="display:flex;flex-direction:column;gap:var(--s-5);">
+        ${
+          passkey
+            ? renderPasskey(passkey)
+            : `
         <label class="qf-field">
           <span class="qf-field__label">이메일</span>
           <input class="qf-input" name="email" type="email" autocomplete="username" placeholder="you@example.com" required autofocus>
@@ -92,6 +128,8 @@ function renderLogin(uid: string, clientId: string, error: string | null): strin
           <input class="qf-input" name="password" type="password" autocomplete="current-password" required>
         </label>
         <button class="qf-btn qf-btn--primary qf-btn--lg" type="submit" style="width:100%;">로그인</button>
+        `
+        }
       </form>
     </div>
   </main>
@@ -240,10 +278,32 @@ export function buildInteractionRouter(
       const email = String((req.body as Record<string, unknown>)?.email ?? '').trim();
       const password = String((req.body as Record<string, unknown>)?.password ?? '');
       try {
-        const user = await authService.verifyCredentials(
-          { email, password },
-          { ip: req.ip, userAgent: req.headers['user-agent'] },
-        );
+        if (details.prompt.name !== 'login' || details.uid !== req.params.uid || !details.uid) {
+          res.status(400).end();
+          return;
+        }
+        const { challenge, credential, recoveryCode } = req.body ?? {};
+        const user = challenge
+          ? await authService.completePasskey(
+              {
+                challenge,
+                credential: credential ? JSON.parse(credential) : undefined,
+                recoveryCode,
+              },
+              details.uid,
+              (userId: string) => isApproved(details.params.client_id, userId),
+            )
+          : await authService.verifyCredentials(
+              { email, password },
+              { ip: req.ip, userAgent: req.headers['user-agent'], interaction: details.uid },
+            );
+        if ('passkey' in user) {
+          res
+            .set('cache-control', 'no-store')
+            .type('html')
+            .send(renderLogin(details.uid, details.params.client_id, null, user.passkey));
+          return;
+        }
         // ★P2-acl: 자격증명은 맞아도 이 RP 에 승인되지 않았으면 로그인 완료시키지 않는다.
         if (!(await isApproved(details.params.client_id, user.id))) {
           res.status(403);

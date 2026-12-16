@@ -1,3 +1,4 @@
+import { PasskeyService } from './passkey.service';
 import { Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { UsersService } from '../users/users.service';
@@ -44,6 +45,7 @@ export class AuthService {
     private readonly rateLimit: RateLimitService,
     // S66 (D13 / FR-W05b): signup 시 인증 토큰 발급 + Console stub 발송.
     private readonly emailVerification: EmailVerificationService,
+    private readonly passkeys: PasskeyService,
     @Optional() private readonly metrics?: MetricsService,
   ) {}
 
@@ -88,8 +90,15 @@ export class AuthService {
     };
   }
 
-  async login(input: LoginInput, meta: RequestMeta): Promise<AuthSuccess> {
+  async login(input: LoginInput, meta: RequestMeta) {
     const user = await this.verifyCredentials(input, meta);
+    if ('passkey' in user) return user;
+    return this.issueSession(user, meta);
+  }
+  async loginWithPasskey(body: Parameters<AuthService['completePasskey']>[0], meta: RequestMeta) {
+    return this.issueSession(await this.completePasskey(body), meta);
+  }
+  private async issueSession(user: VerifiedUser, meta: RequestMeta): Promise<AuthSuccess> {
     const accessToken = this.tokens.signAccess(user.id);
     const { raw: refreshRaw } = await this.tokens.issueRefreshForNewSession(user.id, meta);
 
@@ -111,7 +120,7 @@ export class AuthService {
   // login() 과 OIDC IdP interaction 이 공유한다. IdP 로그인은 qufox refresh 세션을 만들
   // 필요가 없으므로(RP 가 자체 세션을 가짐) 이 메서드로 검증만 하고 user.id 를 sub 로 쓴다
   // — phantom refresh 세션이 사용자의 활성 세션 목록을 오염시키지 않게 한다.
-  async verifyCredentials(input: LoginInput, meta: RequestMeta): Promise<VerifiedUser> {
+  async verifyCredentials(input: LoginInput, meta: RequestMeta & { interaction?: string }) {
     // IP-scoped rate limit runs first — protects against enumeration regardless
     // of whether the email exists.
     await this.rateLimit.enforce([
@@ -173,6 +182,20 @@ export class AuthService {
       throw new DomainError(ErrorCode.ACCOUNT_DEACTIVATED, 'account is deactivated');
     }
 
+    const pending = await this.passkeys.beginLogin(user, meta.interaction);
+    if (pending) return pending;
+    return this.recordSuccess(user);
+  }
+
+  async completePasskey(
+    body: { challenge: string; credential?: unknown; recoveryCode?: string },
+    interaction?: string,
+    approveRecovery?: (userId: string) => Promise<boolean>,
+  ) {
+    return this.recordSuccess(await this.passkeys.finishLogin(body, interaction, approveRecovery));
+  }
+
+  private async recordSuccess(user: VerifiedUser) {
     await this.users.updateLoginSuccess(user.id);
     // task-078: 이 카운터는 이제 web 로그인 + OIDC IdP 로그인(둘 다 verifyCredentials 경유)을
     // 함께 집계한다(성공/실패 라벨 동일). SSO 라이브 후 surface 분리가 필요하면 라벨 추가.

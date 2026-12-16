@@ -557,7 +557,17 @@ model Reminder {
   @@index([status, scheduledAt])
 }
 
+model Passkey {
+  userId String @id @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId String @unique
+  publicKey String
+  counter BigInt
+  recoveryHash String
+}
+
 model User {
+  passkey Passkey?
   id                          String             @id @db.Uuid
   email                       String             @unique
   username                    String             @unique

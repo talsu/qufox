@@ -6,6 +6,7 @@ import { useNotifications } from '../../stores/notification-store';
 import { useChangeEmail, useChangePassword, useTwoFactorStatus } from './useSecurity';
 import { TotpSetupWizard } from './TotpSetupWizard';
 import { TotpDisableModal } from './TotpDisableModal';
+import { PasskeySettings } from './PasskeySettings';
 import { SessionsSection } from './SessionsSection';
 
 /**
@@ -112,6 +113,7 @@ export function AccountSettingsPage(): JSX.Element {
       </section>
 
       {/* 세션 (FR-PS-15) */}
+      <PasskeySettings verified={!!user?.emailVerified} />
       <SessionsSection />
 
       <ChangeEmailModal open={emailOpen} onOpenChange={setEmailOpen} totpEnabled={totpEnabled} />

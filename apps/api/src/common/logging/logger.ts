@@ -4,6 +4,13 @@ import pino from 'pino';
 // Keep this list in sync with docs/tasks/001-auth.md security checklist.
 export const REDACT_PATHS = [
   'req.body.password',
+  'req.body.recoveryCode',
+  'req.body.credential',
+  'req.body.challenge',
+  'recoveryCode',
+  '*.recoveryCode',
+  'recoveryHash',
+  '*.recoveryHash',
   'req.headers.cookie',
   'req.headers["set-cookie"]',
   'res.headers["set-cookie"]',

@@ -168,3 +168,22 @@ describe('LoginPage — 세션 종료 안내 배너 (S-H / FR-AUTH-55)', () => {
     expect(screen.queryByTestId('login-session-notice')).toBeNull();
   });
 });
+vi.mock('@simplewebauthn/browser', () => ({ startAuthentication: async () => ({ id: 'proof' }) }));
+it('패스키 확인 전에는 이동하지 않고 서명만 다음 단계에 전송한다', async () => {
+  loginMock.mockRejectedValueOnce(
+    Object.assign(new Error(), { passkey: { challenge: 'fixture' } }),
+  );
+  render(<LoginPage />);
+  await submitLogin('test@example.invalid', 'fixture-Password-22!');
+  const button = await screen.findByText('패스키로 인증');
+  expect(navigateMock).not.toHaveBeenCalled();
+  expect(screen.getByText(/패스키를 잃어/)).toBeTruthy();
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(loginMock).toHaveBeenLastCalledWith({
+      challenge: 'fixture',
+      credential: { id: 'proof' },
+    }),
+  );
+  expect(navigateMock).toHaveBeenCalled();
+});

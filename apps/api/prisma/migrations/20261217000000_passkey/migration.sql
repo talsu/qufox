@@ -1,0 +1,7 @@
+CREATE TABLE "Passkey" (
+  "userId" UUID PRIMARY KEY REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "credentialId" TEXT NOT NULL UNIQUE,
+  "publicKey" TEXT NOT NULL,
+  "counter" BIGINT NOT NULL,
+  "recoveryHash" TEXT NOT NULL
+);

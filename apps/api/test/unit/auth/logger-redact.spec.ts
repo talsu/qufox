@@ -7,6 +7,22 @@ beforeEach(() => {
 });
 
 describe('logger redact', () => {
+  it('redacts passkey recovery material and assertions', () => {
+    const chunks: string[] = [];
+    const log = pino(
+      { redact: REDACT_PATHS },
+      {
+        write: (s: string) => {
+          chunks.push(s);
+        },
+      },
+    );
+    log.info({
+      req: { body: { recoveryCode: 'fixture-code', credential: 'fixture-signature' } },
+      recoveryCode: 'fixture-code',
+    });
+    expect(chunks.join('')).not.toContain('fixture-');
+  });
   it('masks password, cookie, tokenHash, refreshRaw', () => {
     const chunks: string[] = [];
     const log = pino(

@@ -1,3 +1,7 @@
+import {
+  startAuthentication,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -12,6 +16,9 @@ import { consumeSessionEndedReason, type SessionEndReason } from '../../lib/sess
 
 export function LoginPage(): JSX.Element {
   const { login } = useAuth();
+  const [pending, setPending] = useState<PublicKeyCredentialRequestOptionsJSON>();
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   const reactivate = useReactivateAccount();
@@ -44,6 +51,12 @@ export function LoginPage(): JSX.Element {
       await login(values);
       navigate(from, { replace: true });
     } catch (e) {
+      const options = (e as { passkey?: PublicKeyCredentialRequestOptionsJSON }).passkey;
+      if (options) {
+        setPending(options);
+        setDeactivated(null);
+        return;
+      }
       const err = e as Error & { errorCode?: string };
       if (err.errorCode === 'ACCOUNT_DEACTIVATED') {
         // 복구 CTA 분기 — 자격증명을 보관(서버가 이미 검증)하고 안내 문구를 띄운다.
@@ -54,6 +67,28 @@ export function LoginPage(): JSX.Element {
     }
   });
 
+  async function finish(recover: boolean) {
+    if (!pending || busy) return;
+    setBusy(true);
+    setServerError(null);
+    let submitted = false;
+    try {
+      const proof = recover
+        ? { recoveryCode: code.trim() }
+        : { credential: await startAuthentication({ optionsJSON: pending }) };
+      submitted = true;
+      await login({ challenge: pending.challenge, ...proof });
+      navigate(from, { replace: true });
+    } catch {
+      if (submitted) {
+        setPending(undefined);
+        setCode('');
+        setServerError('인증에 실패했거나 시간이 만료되었습니다. 다시 로그인하세요.');
+      } else setServerError('패스키 인증을 취소했거나 지원하지 않는 기기입니다.');
+    } finally {
+      setBusy(false);
+    }
+  }
   const onReactivate = async (): Promise<void> => {
     if (!deactivated) return;
     setServerError(null);
@@ -63,6 +98,12 @@ export function LoginPage(): JSX.Element {
       await login({ email: deactivated.email, password: deactivated.password });
       navigate(from, { replace: true });
     } catch (e) {
+      const options = (e as { passkey?: PublicKeyCredentialRequestOptionsJSON }).passkey;
+      if (options) {
+        setPending(options);
+        setDeactivated(null);
+        return;
+      }
       setServerError((e as Error).message);
     }
   };
@@ -110,76 +151,112 @@ export function LoginPage(): JSX.Element {
             </div>
           </div>
         )}
-        <form className="mt-[var(--s-7)] flex flex-col gap-[var(--s-5)]" onSubmit={onSubmit}>
-          <div className="qf-field">
-            <label className="qf-field__label" htmlFor="login-email">
-              Email
-            </label>
-            <Input
-              id="login-email"
-              data-testid="login-email"
-              type="email"
-              autoComplete="email"
-              invalid={!!errors.email}
-              {...register('email')}
-            />
-            {errors.email && <p className="qf-field__error">{errors.email.message}</p>}
-          </div>
-          <div className="qf-field">
-            <label className="qf-field__label" htmlFor="login-password">
-              Password
-            </label>
-            <Input
-              id="login-password"
-              data-testid="login-password"
-              type="password"
-              autoComplete="current-password"
-              invalid={!!errors.password}
-              {...register('password')}
-            />
-            {errors.password && <p className="qf-field__error">{errors.password.message}</p>}
-          </div>
-          {serverError && (
-            // CF2 (a11y BLK-01): 로그인/재활성화 서버 에러를 라이브영역으로 노출해 SR 가 즉시 통지받게 한다.
-            <p data-testid="login-error" role="alert" className="qf-field__error">
-              {serverError}
-            </p>
-          )}
-          {/* S77c (D14 / FR-PS-16): 비활성 계정 안내 + 복구 CTA. AUTH-1 (PRD D18 / C-1):
-              DS .qf-notice--warn 구조로 교체해 좌측 강조선 + 아이콘으로 색 단독 의존을 피한다. */}
-          {deactivated && (
-            <div
-              data-testid="login-deactivated-notice"
-              role="alert"
-              className="qf-notice qf-notice--warn"
+        {pending ? (
+          <div className="mt-6 flex flex-col gap-4">
+            <Button disabled={busy} onClick={() => void finish(false)}>
+              패스키로 인증
+            </Button>
+            {serverError && <p role="alert">{serverError}</p>}
+            <details>
+              <summary>패스키를 잃어버렸나요?</summary>
+              <p>
+                일회용 복구 코드를 사용하면 패스키가 해제됩니다. 로그인 후 내 계정에서 다시
+                등록하세요.
+              </p>
+              <Input
+                type="password"
+                autoComplete="off"
+                aria-label="복구 코드"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <Button disabled={busy || !code.trim()} onClick={() => void finish(true)}>
+                패스키 해제 후 로그인
+              </Button>
+            </details>
+            <button
+              disabled={busy}
+              onClick={() => {
+                setPending(undefined);
+                setCode('');
+                setServerError(null);
+              }}
             >
-              <Icon name="alert" className="qf-notice__icon" aria-hidden />
-              <div className="qf-notice__body flex flex-col gap-[var(--s-2)]">
-                <p>비활성화된 계정입니다. 30일 이내라면 계정을 복구할 수 있습니다.</p>
-                <Button
-                  ref={reactivateRef}
-                  data-testid="login-reactivate"
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={reactivate.isPending}
-                  onClick={() => void onReactivate()}
-                >
-                  {reactivate.isPending ? '복구 중…' : '계정 복구'}
-                </Button>
-              </div>
+              로그인으로 돌아가기
+            </button>
+          </div>
+        ) : (
+          <form className="mt-[var(--s-7)] flex flex-col gap-[var(--s-5)]" onSubmit={onSubmit}>
+            <div className="qf-field">
+              <label className="qf-field__label" htmlFor="login-email">
+                Email
+              </label>
+              <Input
+                id="login-email"
+                data-testid="login-email"
+                type="email"
+                autoComplete="email"
+                invalid={!!errors.email}
+                {...register('email')}
+              />
+              {errors.email && <p className="qf-field__error">{errors.email.message}</p>}
             </div>
-          )}
-          <Button
-            data-testid="login-submit"
-            type="submit"
-            disabled={isSubmitting}
-            size="lg"
-            className="w-full"
-          >
-            {isSubmitting ? '로그인 중…' : '로그인'}
-          </Button>
-        </form>
+            <div className="qf-field">
+              <label className="qf-field__label" htmlFor="login-password">
+                Password
+              </label>
+              <Input
+                id="login-password"
+                data-testid="login-password"
+                type="password"
+                autoComplete="current-password"
+                invalid={!!errors.password}
+                {...register('password')}
+              />
+              {errors.password && <p className="qf-field__error">{errors.password.message}</p>}
+            </div>
+            {serverError && (
+              // CF2 (a11y BLK-01): 로그인/재활성화 서버 에러를 라이브영역으로 노출해 SR 가 즉시 통지받게 한다.
+              <p data-testid="login-error" role="alert" className="qf-field__error">
+                {serverError}
+              </p>
+            )}
+            {/* S77c (D14 / FR-PS-16): 비활성 계정 안내 + 복구 CTA. AUTH-1 (PRD D18 / C-1):
+              DS .qf-notice--warn 구조로 교체해 좌측 강조선 + 아이콘으로 색 단독 의존을 피한다. */}
+            {deactivated && (
+              <div
+                data-testid="login-deactivated-notice"
+                role="alert"
+                className="qf-notice qf-notice--warn"
+              >
+                <Icon name="alert" className="qf-notice__icon" aria-hidden />
+                <div className="qf-notice__body flex flex-col gap-[var(--s-2)]">
+                  <p>비활성화된 계정입니다. 30일 이내라면 계정을 복구할 수 있습니다.</p>
+                  <Button
+                    ref={reactivateRef}
+                    data-testid="login-reactivate"
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={reactivate.isPending}
+                    onClick={() => void onReactivate()}
+                  >
+                    {reactivate.isPending ? '복구 중…' : '계정 복구'}
+                  </Button>
+                </div>
+              </div>
+            )}
+            <Button
+              data-testid="login-submit"
+              type="submit"
+              disabled={isSubmitting}
+              size="lg"
+              className="w-full"
+            >
+              {isSubmitting ? '로그인 중…' : '로그인'}
+            </Button>
+          </form>
+        )}
         <p className="mt-[var(--s-6)] text-[length:var(--fs-13)] text-text-muted">
           계정이 없으신가요?{' '}
           <Link to="/signup" className="font-medium text-link hover:text-link-hover">

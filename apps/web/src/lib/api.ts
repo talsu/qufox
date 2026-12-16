@@ -146,12 +146,20 @@ export async function signup(input: SignupRequest): Promise<AuthTokensResponse> 
   return parsed;
 }
 
-export async function login(input: LoginRequest): Promise<AuthTokensResponse> {
-  const json = await apiRequest<unknown>('/auth/login', {
-    method: 'POST',
-    body: input,
-    retryOn401: false,
-  });
+export type LoginAttempt =
+  | LoginRequest
+  | { challenge: string; credential?: unknown; recoveryCode?: string };
+export async function login(input: LoginAttempt): Promise<AuthTokensResponse> {
+  const json = await apiRequest<unknown>(
+    'challenge' in input ? '/auth/passkey/login' : '/auth/login',
+    {
+      method: 'POST',
+      body: input,
+      retryOn401: false,
+    },
+  );
+  if (json && typeof json === 'object' && 'passkey' in json)
+    throw Object.assign(new Error('패스키 인증이 필요합니다.'), { passkey: json.passkey });
   const parsed = AuthTokensResponseSchema.parse(json);
   accessToken = parsed.accessToken;
   return parsed;
