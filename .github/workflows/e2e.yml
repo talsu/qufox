@@ -84,7 +84,8 @@ jobs:
           exit 1
 
       - name: Install Playwright browsers
-        run: pnpm --filter @qufox/web exec playwright install --with-deps chromium
+        # banner-ios-safe-area launches WebKit explicitly from the Chromium suite.
+        run: pnpm --filter @qufox/web exec playwright install --with-deps chromium webkit
 
       # task-049 chunk D: `--project=chromium` 명시. 048 chunk D 가
       # baseURL 분기용으로 local-dev / local-dist / prod 3 project 를
