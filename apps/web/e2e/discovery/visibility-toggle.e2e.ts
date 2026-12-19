@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -10,7 +11,7 @@ test('PATCH visibility=PUBLIC requires category + description on merged state', 
   request,
 }) => {
   const stamp = Date.now();
-  const owner = await request.post(`${API}/auth/signup`, {
+  const owner = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `vt-o-${stamp}@qufox.dev`, username: `vto${stamp}`, password: PW },
   });
@@ -37,7 +38,7 @@ test('PATCH visibility=PUBLIC requires category + description on merged state', 
   expect(flip2.ok()).toBeTruthy();
 
   // task-030 reviewer B1: ADMIN cannot flip visibility — only OWNER.
-  const admin = await request.post(`${API}/auth/signup`, {
+  const admin = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `vt-a-${stamp}@qufox.dev`, username: `vta${stamp}`, password: PW },
   });
@@ -46,14 +47,20 @@ test('PATCH visibility=PUBLIC requires category + description on merged state', 
     headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
     data: {},
   });
-  const invCode = ((await inv.json()) as { code: string }).code;
-  await request.post(`${API}/invites/${invCode}/accept`, {
+  expect(inv.status()).toBe(201);
+  const invCode = ((await inv.json()) as { invite: { code: string } }).invite.code;
+  const accepted = await request.post(`${API}/invites/${invCode}/accept`, {
     headers: { authorization: `Bearer ${adminBody.accessToken}`, origin: ORIGIN },
   });
-  await request.patch(`${API}/workspaces/${privBody.id}/members/${adminBody.user.id}/role`, {
-    headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
-    data: { role: 'ADMIN' },
-  });
+  expect(accepted.status()).toBe(201);
+  const promoted = await request.patch(
+    `${API}/workspaces/${privBody.id}/members/${adminBody.user.id}/role`,
+    {
+      headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
+      data: { role: 'ADMIN' },
+    },
+  );
+  await expect(promoted).toBeOK();
   const flip3 = await request.patch(`${API}/workspaces/${privBody.id}`, {
     headers: { authorization: `Bearer ${adminBody.accessToken}`, origin: ORIGIN },
     data: { visibility: 'PRIVATE' },

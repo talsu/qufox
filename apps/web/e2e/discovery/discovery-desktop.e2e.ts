@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -11,12 +12,12 @@ test('desktop /discover lists PUBLIC workspaces + category chips filter', async 
   request,
 }) => {
   const stamp = Date.now();
-  const owner = await request.post(`${API}/auth/signup`, {
+  const owner = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dd-o-${stamp}@qufox.dev`, username: `ddo${stamp}`, password: PW },
   });
   const ownerToken = ((await owner.json()) as { accessToken: string }).accessToken;
-  const viewer = await request.post(`${API}/auth/signup`, {
+  const viewer = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dd-v-${stamp}@qufox.dev`, username: `ddv${stamp}`, password: PW },
   });
@@ -41,7 +42,7 @@ test('desktop /discover lists PUBLIC workspaces + category chips filter', async 
   await page.getByTestId('login-email').fill(`dd-v-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
-  await page.waitForURL(/\/(w\/new|$)/);
+  await page.waitForURL('**/dm');
   await page.goto('/discover');
 
   await expect(page.getByTestId('discover-page')).toBeVisible();

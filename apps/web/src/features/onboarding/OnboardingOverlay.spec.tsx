@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { OnboardingStateResponse } from '@qufox/shared-types';
 
 // Dialog stub: open 일 때 children + title/description 을 노출(focus trap 없이 children 렌더).
@@ -38,7 +38,7 @@ vi.mock('./useOnboardingState', () => ({
   useCompleteOnboarding: () => completeMut,
 }));
 
-import { OnboardingOverlay } from './OnboardingOverlay';
+import { OnboardingOverlay, OnboardingOverlayGate } from './OnboardingOverlay';
 
 function state(over: Partial<OnboardingStateResponse> = {}): OnboardingStateResponse {
   return {
@@ -66,6 +66,25 @@ beforeEach(() => {
   completeMut.mutateAsync.mockClear();
 });
 afterEach(() => cleanup());
+
+it('관심사 완료로 게이트가 닫혀도 웰컴은 시작하기까지 유지되고 재진입 시 열리지 않는다', async () => {
+  const pending = state({
+    rules: [],
+    welcome: { welcomeChannelId: null, message: '환영합니다!', todos: [] },
+  });
+  const done = { ...pending, onboardingCompletedAt: '2025-01-01T00:00:00Z' };
+  const completed = <OnboardingOverlayGate slug="acme" state={done} show={false} />;
+  const view = render(<OnboardingOverlayGate slug="acme" state={pending} show />);
+  fireEvent.click(screen.getByTestId('onboarding-skip'));
+  await screen.findByTestId('onboarding-step-welcome');
+  view.rerender(completed);
+  expect(screen.getByTestId('onboarding-step-welcome').textContent).toContain('환영합니다!');
+  fireEvent.click(screen.getByTestId('onboarding-done'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  view.unmount();
+  render(completed);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
 
 describe('S71 OnboardingOverlay a11y', () => {
   it('HIGH-1 + MAJOR-2: 영속 progressbar + aria-live 진행 라벨을 Dialog 내에 단일 선언한다', () => {

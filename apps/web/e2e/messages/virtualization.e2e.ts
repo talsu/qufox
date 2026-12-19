@@ -1,54 +1,9 @@
+import { openChannel, seedMessages } from './_desktop';
 import { test, expect } from '@playwright/test';
-import { bootstrapWorkspace, loginUI, signupToken, API, ORIGIN } from '../mobile/_helpers';
+import { bootstrapWorkspace, signupToken } from '../mobile/_helpers';
 
-/**
- * task-043 C: virtualization e2e. Seeds 120 messages (paced under
- * the API rate limit) into a fresh channel, opens it, and asserts
- * the rendered DOM holds <= 50 `[data-testid="message-row"]` nodes
- * — the virtualizer's visible window plus 8 rows of overscan, never
- * the full seed count.
- *
- * task-043 reviewer M3: tightened the cap from 60 → 50 so a partial-
- * virtualization regression (e.g. accidentally rendering all rows
- * above the viewport) actually fails the assertion.
- */
-
+// task-043 C: ensure the virtualizer only mounts a bounded window of the 1000 seeds.
 test.setTimeout(180_000);
-
-import type { APIRequestContext } from '@playwright/test';
-
-async function seedMessages(
-  request: APIRequestContext,
-  token: string,
-  workspaceId: string,
-  channelId: string,
-  count: number,
-): Promise<void> {
-  // task-043 reviewer H6: API rate-limits at MESSAGE_RATE_USER_MAX =
-  // 30/10s per user. Pace at 5 inserts every 1.7s ≈ 17.6/10s, well
-  // under limit.
-  const headers = { authorization: `Bearer ${token}`, origin: ORIGIN };
-  const BATCH = 5;
-  const PACE_MS = 1700;
-  for (let i = 0; i < count; i += BATCH) {
-    const slice = Array.from({ length: Math.min(BATCH, count - i) }, (_, k) => i + k);
-    await Promise.all(
-      slice.map(async (n) => {
-        const r = await request.post(
-          `${API}/workspaces/${workspaceId}/channels/${channelId}/messages`,
-          {
-            headers: { ...headers, 'idempotency-key': `seed-${workspaceId}-${channelId}-${n}` },
-            data: { content: `seeded message #${n.toString().padStart(4, '0')}` },
-          },
-        );
-        if (!r.ok()) {
-          throw new Error(`seed #${n} failed: ${r.status()} ${await r.text()}`);
-        }
-      }),
-    );
-    if (i + BATCH < count) await new Promise((res) => setTimeout(res, PACE_MS));
-  }
-}
 
 test('1000-message channel renders with bounded DOM (task-043 C)', async ({ page, request }) => {
   const stamp = Date.now();
@@ -62,9 +17,8 @@ test('1000-message channel renders with bounded DOM (task-043 C)', async ({ page
     channels: ['general'],
   });
 
-  await seedMessages(request, token, workspaceId, channelIds.general, 1000);
-  await loginUI(page, email, slug);
-  await page.goto(`/w/${slug}/general`);
+  await seedMessages(request, token, workspaceId, channelIds.general!, 1000, 'seeded message');
+  await openChannel(page, email, slug);
 
   // Wait for the message list to mount and the first paint to settle.
   await expect(page.getByTestId('msg-list')).toBeVisible();

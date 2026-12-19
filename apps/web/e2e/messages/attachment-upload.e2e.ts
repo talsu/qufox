@@ -1,3 +1,5 @@
+import { bootstrapWorkspace } from '../mobile/_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect, type BrowserContext } from '@playwright/test';
 import crypto from 'node:crypto';
 
@@ -8,7 +10,7 @@ const ORIGIN = 'http://localhost:45173';
 test.setTimeout(120_000);
 
 async function signupAndToken(ctx: BrowserContext, email: string, username: string) {
-  const r = await ctx.request.post(`${API}/auth/signup`, {
+  const r = await verifiedSignup(ctx.request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });
@@ -29,19 +31,11 @@ test('attachment: presign → PUT → finalize → image renders', async ({ brow
   const ctx = await browser.newContext();
   const { accessToken } = await signupAndToken(ctx, `att-${stamp}@qufox.dev`, `att${stamp}`);
 
-  const wsRes = await ctx.request.post(`${API}/workspaces`, {
-    headers: { authorization: `Bearer ${accessToken}`, origin: ORIGIN },
-    data: { name: 'Att E2E', slug: `att-${stamp.toString(36)}` },
+  const { channelIds } = await bootstrapWorkspace(ctx.request, accessToken, {
+    name: 'Att E2E',
+    slug: `att-${stamp.toString(36)}`,
+    channels: ['general'],
   });
-  const workspace = (await wsRes.json()) as { id: string; slug: string };
-
-  const chRes = await ctx.request.post(`${API}/workspaces/${workspace.id}/channels`, {
-    headers: { authorization: `Bearer ${accessToken}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const channel = (await chRes.json()) as { id: string; name: string };
-
-  // 1x1 transparent PNG.
   const pngBytes = Buffer.from(
     '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
     'hex',
@@ -52,7 +46,7 @@ test('attachment: presign → PUT → finalize → image renders', async ({ brow
     headers: { authorization: `Bearer ${accessToken}`, origin: ORIGIN },
     data: {
       clientAttachmentId,
-      channelId: channel.id,
+      channelId: channelIds.general!,
       mime: 'image/png',
       sizeBytes: pngBytes.length,
       originalName: 'pixel.png',
@@ -95,7 +89,7 @@ test('attachment: presign → PUT → finalize → image renders', async ({ brow
     headers: { authorization: `Bearer ${accessToken}`, origin: ORIGIN },
     data: {
       clientAttachmentId,
-      channelId: channel.id,
+      channelId: channelIds.general!,
       mime: 'image/png',
       sizeBytes: pngBytes.length,
       originalName: 'pixel.png',

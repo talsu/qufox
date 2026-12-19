@@ -1,3 +1,5 @@
+import { signupUI, acceptInvite } from '../messages/_desktop';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -8,7 +10,7 @@ test.setTimeout(60_000);
 test('realtime: role promotion arrives via WS without reload', async ({ browser, request }) => {
   const stamp = Date.now();
   const slug = `rt-r-${stamp.toString(36)}`;
-  const ownerRes = await request.post(`${API}/auth/signup`, {
+  const ownerRes = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `rtr-own-${stamp}@qufox.dev`, username: `rtrown${stamp}`, password: PW },
   });
@@ -27,14 +29,9 @@ test('realtime: role promotion arrives via WS without reload', async ({ browser,
   const memberEmail = `rtr-b-${stamp}@qufox.dev`;
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
-  await pageB.goto('/signup');
-  await pageB.getByTestId('signup-email').fill(memberEmail);
-  await pageB.getByTestId('signup-username').fill(`rtrb${stamp}`);
-  await pageB.getByTestId('signup-password').fill(PW);
-  await pageB.getByTestId('signup-submit').click();
-  await pageB.goto(`/invite/${code}`);
-  await pageB.getByTestId('invite-accept').click();
-  await expect(pageB.getByTestId('ws-my-role')).toHaveText('MEMBER');
+  await signupUI(pageB, memberEmail, `rtrb${stamp}`);
+  await acceptInvite(pageB, code, slug);
+  await expect(pageB.getByTestId(`role-rtrb${stamp}`)).toHaveText('MEMBER');
 
   // Promote via API
   const loginB = await request.post(`${API}/auth/login`, {
@@ -50,7 +47,7 @@ test('realtime: role promotion arrives via WS without reload', async ({ browser,
   // Role-change event arrives; React Query invalidates + refetches workspace.
   // Poll up to 6s for the UI label to flip. Without realtime this would
   // only update on reload.
-  await expect(pageB.getByTestId('ws-my-role')).toHaveText('ADMIN', { timeout: 6_000 });
+  await expect(pageB.getByTestId(`role-rtrb${stamp}`)).toHaveText('ADMIN', { timeout: 6_000 });
 
   await ctxB.close();
 });

@@ -43,6 +43,15 @@ export function useBadgeResync(socket: Socket | null): void {
     socket?.on('connect', onConnect);
     socket?.io?.on?.('reconnect', onConnect);
 
+    // The rail prefers the mute-aware snapshot over raw unread totals. Only
+    // mentions receive a badge push, so refresh it on ordinary workspace
+    // activity too. Never infer mute state by incrementing local counts.
+    const onChange = (event: { workspaceId?: string | null }): void => {
+      if (event?.workspaceId) ctrl.requestChange();
+    };
+    const changes = ['message.created', 'message.deleted', 'read_state:updated'];
+    for (const name of changes) socket?.on(name, onChange);
+
     // 최초 마운트 1회 동기화.
     ctrl.request();
 
@@ -52,6 +61,7 @@ export function useBadgeResync(socket: Socket | null): void {
       }
       socket?.off('connect', onConnect);
       socket?.io?.off?.('reconnect', onConnect);
+      for (const name of changes) socket?.off(name, onChange);
       ctrl.dispose();
       ctrlRef.current = null;
     };

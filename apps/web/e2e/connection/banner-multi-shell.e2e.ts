@@ -1,3 +1,4 @@
+import { loginDesktop } from '../shell/_desktop';
 import { test, expect } from '@playwright/test';
 import { bootstrapWorkspace, loginUI, signupToken, MOBILE_VIEWPORT } from '../mobile/_helpers';
 
@@ -32,10 +33,15 @@ test('banner is single-mount across desktop+mobile shell navigations (task-042 R
   // Desktop session
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const dPage = await desktop.newPage();
-  await loginUI(dPage, email, slug);
+  await loginDesktop(dPage, email, slug);
   // Visit each shell variant on desktop and assert single-mount.
-  for (const path of [`/w/${slug}/general`, '/discover', '/dm']) {
+  for (const [path, shell] of [
+    [`/w/${slug}/general`, 'shell-root'],
+    ['/discover', 'discover-shell-root'],
+    ['/dm', 'dm-shell-root'],
+  ] as const) {
     await dPage.goto(path);
+    await expect(dPage.getByTestId(shell)).toBeVisible();
     // Banner default is hidden — assert ≤ 1.
     expect(await dPage.locator('[data-testid="connection-banner"]').count()).toBeLessThanOrEqual(1);
     // Then drive offline → assert exactly 1.
@@ -59,6 +65,9 @@ test('banner is single-mount across desktop+mobile shell navigations (task-042 R
   await loginUI(mPage, email, slug);
   for (const path of [`/w/${slug}/general`, '/dms']) {
     await mPage.goto(path);
+    await expect(
+      mPage.getByTestId(path === '/dms' ? 'mobile-dm-list' : 'mobile-shell'),
+    ).toBeVisible();
     await mPage.evaluate(() => {
       Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
       window.dispatchEvent(new Event('offline'));

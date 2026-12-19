@@ -1,7 +1,9 @@
+import { API, apiSendMessage, bootstrapWorkspace, inviteAndJoin } from '../mobile/_helpers';
+import { loginDesktop } from './_desktop';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(90_000);
@@ -10,70 +12,62 @@ test('server rail shows unread badge for other workspaces within 2s (task-018-E)
   request,
 }) => {
   const stamp = Date.now();
-  const slugA = `ruA-${stamp.toString(36)}`;
-  const slugB = `ruB-${stamp.toString(36)}`;
+  const slugA = `rua-${stamp.toString(36)}`;
+  const slugB = `rub-${stamp.toString(36)}`;
 
-  const me = await request.post(`${API}/auth/signup`, {
+  const me = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `me-${stamp}@qufox.dev`, username: `me${stamp}`, password: PW },
   });
   const meToken = (await me.json()).accessToken as string;
 
-  const wsA = await request.post(`${API}/workspaces`, {
-    headers: { authorization: `Bearer ${meToken}`, origin: ORIGIN },
-    data: { name: 'WS-A', slug: slugA },
-  });
-  const wsAId = (await wsA.json()).id as string;
-  await request.post(`${API}/workspaces/${wsAId}/channels`, {
-    headers: { authorization: `Bearer ${meToken}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
+  await bootstrapWorkspace(request, meToken, { name: 'WS-A', slug: slugA, channels: ['general'] });
+  const { workspaceId: wsBId, channelIds } = await bootstrapWorkspace(request, meToken, {
+    name: 'WS-B',
+    slug: slugB,
+    channels: ['general'],
   });
 
-  const wsB = await request.post(`${API}/workspaces`, {
-    headers: { authorization: `Bearer ${meToken}`, origin: ORIGIN },
-    data: { name: 'WS-B', slug: slugB },
-  });
-  const wsBId = (await wsB.json()).id as string;
-  const chB = await request.post(`${API}/workspaces/${wsBId}/channels`, {
-    headers: { authorization: `Bearer ${meToken}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const chBId = (await chB.json()).id as string;
-
-  const poster = await request.post(`${API}/auth/signup`, {
+  const poster = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `poster-${stamp}@qufox.dev`, username: `poster${stamp}`, password: PW },
   });
   const posterToken = (await poster.json()).accessToken as string;
-  const invite = await request.post(`${API}/workspaces/${wsBId}/invites`, {
-    headers: { authorization: `Bearer ${meToken}`, origin: ORIGIN },
-    data: { maxUses: 5 },
-  });
-  const code = (await invite.json()).code as string;
-  await request.post(`${API}/invites/${code}/accept`, {
-    headers: { authorization: `Bearer ${posterToken}`, origin: ORIGIN },
-  });
+  await inviteAndJoin(request, meToken, wsBId, posterToken);
 
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(`me-${stamp}@qufox.dev`);
-  await page.getByTestId('login-password').fill(PW);
-  await page.getByTestId('login-submit').click();
-  await expect(page).toHaveURL(new RegExp(`/w/${slugA}`));
+  const badgesLoaded = page.waitForResponse(
+    (r) => r.url().endsWith('/me/notification-badges') && r.ok(),
+    { timeout: 8000 },
+  );
+  await loginDesktop(page, `me-${stamp}@qufox.dev`, slugA);
+  await badgesLoaded;
   await expect(page.getByTestId(`ws-nav-${slugB}`)).toBeVisible();
-  await expect(page.getByTestId(`ws-unread-${slugB}`)).toHaveCount(0);
+  const badge = page.getByTestId(`ws-unread-${slugB}`);
+  await expect(badge).toHaveCount(0);
 
-  await request.post(`${API}/workspaces/${wsBId}/channels/${chBId}/messages`, {
-    headers: {
-      authorization: `Bearer ${posterToken}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    data: {
-      content: '안녕하세요 서버 rail unread 테스트',
-    },
+  // Start the UI deadline at send time, not after the diagnostic API read.
+  await Promise.all([
+    apiSendMessage(
+      request,
+      posterToken,
+      wsBId,
+      channelIds.general,
+      '안녕하세요 서버 rail unread 테스트',
+    ),
+    expect(badge.and(page.locator('[data-variant="unread"]'))).toHaveText('1', { timeout: 2000 }),
+  ]);
+
+  const badges = await request.get(`${API}/me/notification-badges`, {
+    headers: { authorization: `Bearer ${meToken}` },
   });
-
-  await expect(page.getByTestId(`ws-unread-${slugB}`)).toHaveText(/^\d+$/, { timeout: 5000 });
+  expect(badges.ok()).toBe(true);
+  const { workspaces } = (await badges.json()) as {
+    workspaces: { workspaceId: string; unreadCount: number; mentionCount: number }[];
+  };
+  expect(workspaces.find((item) => item.workspaceId === wsBId)).toMatchObject({
+    unreadCount: 1,
+    mentionCount: 0,
+  });
 });

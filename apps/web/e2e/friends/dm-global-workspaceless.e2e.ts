@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -16,12 +17,12 @@ test('Global DM creates workspaceless Channel — no shared workspace needed', a
   request,
 }) => {
   const stamp = Date.now();
-  const a = await request.post(`${API}/auth/signup`, {
+  const a = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `wl-a-${stamp}@qufox.dev`, username: `wla${stamp}`, password: PW },
   });
   const aBody = (await a.json()) as { accessToken: string; user: { id: string } };
-  const b = await request.post(`${API}/auth/signup`, {
+  const b = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `wl-b-${stamp}@qufox.dev`, username: `wlb${stamp}`, password: PW },
   });

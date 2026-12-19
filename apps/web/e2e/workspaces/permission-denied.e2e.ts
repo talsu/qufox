@@ -1,14 +1,19 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
+import { verifyEmail } from '../auth/verify-email';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
 
-test('non-member hitting /w/<other-slug> lands on not-found, and a MEMBER cannot see invite button', async ({ page, request }) => {
+test('non-member hitting /w/<other-slug> lands on not-found, and a MEMBER cannot see invite button', async ({
+  page,
+  request,
+}) => {
   const stamp = Date.now();
 
   // Owner creates a workspace via API (faster than driving the UI twice here).
   const ownerEmail = `pd-own-${stamp}@qufox.dev`;
   const ownerUsername = `pdown${stamp}`;
-  const signup = await request.post(`http://localhost:43001/auth/signup`, {
+  const signup = await verifiedSignup(request, {
     headers: { origin: 'http://localhost:45173' },
     data: { email: ownerEmail, username: ownerUsername, password: PW },
   });
@@ -29,10 +34,19 @@ test('non-member hitting /w/<other-slug> lands on not-found, and a MEMBER cannot
   await page.getByTestId('signup-username').fill(visitorUsername);
   await page.getByTestId('signup-password').fill(PW);
   await page.getByTestId('signup-submit').click();
+  await verifyEmail(page, visitorEmail);
   await expect(page.getByTestId('home-username')).toHaveText(visitorUsername);
+
+  // Accounts with zero workspaces go to /dm before the slug lookup.
+  const ownSlug = `visitor-${stamp.toString(36)}`;
+  await page.goto('/w/new');
+  await page.getByTestId('ws-name').fill('VisitorWs');
+  await page.getByTestId('ws-slug').fill(ownSlug);
+  await page.getByTestId('ws-create-submit').click();
+  await expect(page).toHaveURL(new RegExp(`/w/${ownSlug}$`));
 
   // Directly navigating to the slug they do not belong to renders the "not found"
   // panel (the layout can't find the workspace in the visitor's list).
   await page.goto(`/w/${wsSlug}`);
-  await expect(page.getByTestId('ws-not-found')).toBeVisible();
+  await expect(page.getByTestId('shell-ws-not-found')).toBeVisible();
 });

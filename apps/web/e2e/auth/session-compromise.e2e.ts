@@ -1,8 +1,13 @@
 import { test, expect } from '@playwright/test';
+import { verifyEmail } from './verify-email';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
 
-test('replay of an already-rotated refresh token burns the session', async ({ page, context, request }) => {
+test('replay of an already-rotated refresh token burns the session', async ({
+  page,
+  context,
+  request,
+}) => {
   const stamp = Date.now();
   const email = `evil-${stamp}@qufox.dev`;
   const username = `evil${stamp}`;
@@ -12,6 +17,7 @@ test('replay of an already-rotated refresh token burns the session', async ({ pa
   await page.getByTestId('signup-username').fill(username);
   await page.getByTestId('signup-password').fill(PW);
   await page.getByTestId('signup-submit').click();
+  await verifyEmail(page, email);
   await expect(page.getByTestId('home-username')).toHaveText(username);
 
   const cookies = await context.cookies();

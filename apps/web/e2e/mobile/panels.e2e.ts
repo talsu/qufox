@@ -122,7 +122,8 @@ test('scrim tap, edge swipe, and hardware back drive the panel state', async ({
   // 우 패널 → 스크림 탭 닫기(show-right 시 가시 영역은 스크림 좌표계 우측).
   await page.getByTestId('mobile-topbar-members').click();
   await expect(panels).toHaveAttribute('data-open', 'right');
-  await page.getByTestId('mobile-panel-scrim').click({ position: { x: 300, y: 400 }, force: true });
+  // 패널 이동이 끝나 실제로 스크림이 터치를 받는지 확인한다.
+  await page.getByTestId('mobile-panel-scrim').tap({ position: { x: 300, y: 400 } });
   await expect(panels).toHaveAttribute('data-open', 'center');
 
   await context.close();

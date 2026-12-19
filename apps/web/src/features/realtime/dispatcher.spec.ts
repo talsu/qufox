@@ -2,7 +2,7 @@
 // S30 fix-forward (M3): 자기메시지 스킵 테스트가 window 이벤트를 검증하므로
 // 이 파일은 jsdom 환경에서 실행한다(기존 테스트는 환경 무관 — 영향 없음).
 import { describe, expect, it, vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import type { Socket } from 'socket.io-client';
 import { DISPATCHED_EVENTS, installRealtimeDispatcher, upsertReactionBucket } from './dispatcher';
 import { qk } from '../../lib/query-keys';
@@ -251,6 +251,77 @@ describe('realtime dispatcher', () => {
     });
     const state = qc.getQueryData(key) as { pages: Array<{ items: Array<{ id: string }> }> };
     expect(state.pages[0].items.map((m) => m.id)).toEqual(['m2']);
+    detach();
+  });
+
+  it.each(['message.created', 'message.updated', 'message.deleted'])(
+    '%s refreshes only the addressed global DM using viewer-filtered data',
+    async (event) => {
+      const socket = makeFakeSocket();
+      const qc = new QueryClient();
+      const detach = installRealtimeDispatcher(socket, qc, {
+        viewerId: () => 'viewer',
+        activeChannelId: () => 'other',
+      });
+      const key = qk.messages.list('global', 'dm1');
+      const untouched = [
+        qk.messages.list('global', 'other'),
+        qk.messages.list('ws', 'dm1'),
+        qk.messages.editHistory('global', 'dm1', 'other-message'),
+        qk.channels.unreadSummary('ws'),
+        qk.me.unreadTotals(),
+        qk.messages.thread('root'),
+      ];
+      for (const k of untouched) qc.setQueryData(k, { pages: [] });
+      qc.setQueryData(['dm', 'list'], []);
+      qc.setQueryData(['dm', 'groups'], []);
+      const initial = { pages: [{ items: [] }] };
+      qc.setQueryData(key, initial);
+      const filtered = { pages: [{ items: [{ id: 'm', content: null }] }] };
+      const fetch = vi.fn(async () => filtered);
+      const observer = new QueryObserver(qc, {
+        queryKey: key,
+        queryFn: fetch,
+        staleTime: Infinity,
+      });
+      const unsubscribe = observer.subscribe(() => {});
+      const activity = vi.fn();
+      window.addEventListener('qufox.search.activity', activity);
+      try {
+        socket.emit(event, {
+          channelId: 'dm1',
+          workspaceId: null,
+          message: { id: 'm', authorId: 'blocked', content: 'private' },
+        });
+        expect(qc.getQueryData(key)).toEqual(initial);
+        expect(fetch).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(qc.getQueryData(key)).toEqual(filtered));
+        expect(activity).not.toHaveBeenCalled();
+        for (const k of untouched) {
+          expect(qc.getQueryState(k)?.isInvalidated).toBe(false);
+          expect(qc.getQueryData(k)).toEqual({ pages: [] });
+        }
+        expect(qc.getQueryState(['dm', 'list'])?.isInvalidated).toBe(true);
+        expect(qc.getQueryState(['dm', 'groups'])?.isInvalidated).toBe(true);
+      } finally {
+        window.removeEventListener('qufox.search.activity', activity);
+        unsubscribe();
+        detach();
+      }
+    },
+  );
+
+  it('does not treat missing, empty or reserved workspace ids as a global DM', () => {
+    const socket = makeFakeSocket();
+    const qc = new QueryClient();
+    const detach = installRealtimeDispatcher(socket, qc);
+    const key = qk.messages.list('global', 'dm1');
+    qc.setQueryData(key, { pages: [{ items: [] }] });
+    for (const workspaceId of [undefined, '', 'global']) {
+      socket.emit('message.created', { workspaceId, channelId: 'dm1', message: { id: 'm' } });
+    }
+    expect(qc.getQueryData(key)).toEqual({ pages: [{ items: [] }] });
+    expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
     detach();
   });
 
@@ -1219,6 +1290,26 @@ describe('realtime dispatcher', () => {
     socket.emit('message:embed_updated', { channelId: 'ch-1', messageId: 'msg-e2', embeds: [] });
     const row = readItems(qc).find((m) => m.id === 'msg-e2') as { embeds?: unknown[] };
     expect(row.embeds).toHaveLength(0);
+    detach();
+  });
+
+  it('refreshes direct and group DM lists only on an explicit global DM read receipt', () => {
+    const socket = makeFakeSocket();
+    const qc = new QueryClient();
+    const detach = installRealtimeDispatcher(socket, qc);
+    const lists = [
+      ['dm', 'list', 'global', ''],
+      ['dm', 'groups', 'global', 'search'],
+    ];
+    const history = qk.messages.list('global', 'dm-1');
+    for (const key of [...lists, history]) qc.setQueryData(key, { items: [] });
+    const read = { channelId: 'dm-1', lastReadMessageId: 'm-1', unreadCount: 0 };
+    socket.emit('read_state:updated', { ...read, workspaceId: 'ws-1' });
+    socket.emit('read_state:updated', read);
+    for (const key of lists) expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
+    socket.emit('read_state:updated', { ...read, workspaceId: null });
+    for (const key of lists) expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(history)?.isInvalidated).toBe(false);
     detach();
   });
 

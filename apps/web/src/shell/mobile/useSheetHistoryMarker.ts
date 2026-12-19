@@ -19,8 +19,14 @@ export function useSheetHistoryMarker(open: boolean, onClose: () => void): void 
 
   useEffect(() => {
     if (!open) return;
-    window.history.pushState({ qfSheet: true }, '');
-    markerRef.current = true;
+    // StrictMode의 첫 setup → cleanup → setup에서 임시 마커를 push/back 하면
+    // 비동기 popstate가 실제 시트까지 닫는다. 살아남은 setup만 마커를 만든다.
+    let disposed = false;
+    queueMicrotask(() => {
+      if (disposed) return;
+      window.history.pushState({ qfSheet: true }, '');
+      markerRef.current = true;
+    });
     const onPop = (e: PopStateEvent): void => {
       // M6 T5 (★풀스위트 flake 근본 원인): 패널 마커 소거 back()은 비동기
       // 트래버설 — 부하로 지연 도착하면 그 사이 push 된 이 시트 마커를 대신
@@ -46,6 +52,7 @@ export function useSheetHistoryMarker(open: boolean, onClose: () => void): void 
     };
     window.addEventListener('popstate', onPop);
     return () => {
+      disposed = true;
       window.removeEventListener('popstate', onPop);
       if (markerRef.current) {
         markerRef.current = false;

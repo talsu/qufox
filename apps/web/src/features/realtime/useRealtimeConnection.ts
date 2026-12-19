@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
+  ChannelListResponse,
   DndScheduleResponse,
   GlobalNotificationSettings,
   NotificationPreference,
+  Workspace,
 } from '@qufox/shared-types';
 import { connect, disconnect, getLastEventId, setLastEventId } from '../../lib/socket';
 import { shouldSuppressNotificationToast } from '../notifications/notificationDndGate';
 import { getAccessToken, forceLogout } from '../../lib/api';
 import { useUI } from '../../stores/ui-store';
 import { useAuth } from '../auth/AuthProvider';
-import { installRealtimeDispatcher, DISPATCHED_EVENTS } from './dispatcher';
+import { installRealtimeDispatcher, DISPATCHED_EVENTS, type DispatcherContext } from './dispatcher';
 import { installChannelSync } from './useChannelSync';
 import { qk } from '../../lib/query-keys';
 import { resolveChannel } from '../notifications/useNotificationPreferences';
@@ -22,6 +24,28 @@ import type { Socket } from 'socket.io-client';
 // 072 백로그 S-H (N6-3): 'failed' = socket.io Manager 의 reconnectionAttempts(10) 소진 후
 // 종단 상태. 'disconnected'(일시 끊김·자동 재연결 중)와 구분해 배너가 "새로고침"을 안내한다.
 export type RealtimeStatus = 'idle' | 'connecting' | 'connected' | 'disconnected' | 'failed';
+
+export function resolveMentionUrl(
+  qc: QueryClient,
+  {
+    workspaceId,
+    channelId,
+    messageId,
+  }: Parameters<NonNullable<DispatcherContext['resolveMentionUrl']>>[0],
+): string | null {
+  // Match useMyWorkspaces and useChannelList exactly: qk.workspaces.list() is
+  // a prefix, and qk.channels.list() is not the key used by the sidebar.
+  const mine = qc.getQueryData<{ workspaces: Workspace[] }>([...qk.workspaces.list(), 'mine']);
+  const slug = mine?.workspaces.find((w) => w.id === workspaceId)?.slug;
+  if (!slug) return null;
+  const channels = qc.getQueryData<ChannelListResponse>(['channels', workspaceId]);
+  if (!channels) return null;
+  const channel =
+    channels.uncategorized.find((c) => c.id === channelId) ??
+    channels.categories.flatMap((category) => category.channels).find((c) => c.id === channelId);
+  if (!channel?.name) return null;
+  return `/w/${slug}/${channel.name}?msg=${encodeURIComponent(messageId)}`;
+}
 
 /**
  * Owns the single-app socket lifecycle. Installed once at the Shell root.
@@ -132,24 +156,7 @@ export function useRealtimeConnection(): { status: RealtimeStatus; replaying: bo
       // workspace list which is always fetched after auth. If any lookup
       // fails (dispatcher fires before the cache is populated), return
       // null so the toast still shows — just without a clickable jump.
-      resolveMentionUrl: ({ workspaceId, channelId, messageId }) => {
-        const workspaces = qc.getQueryData<{ workspaces: Array<{ id: string; slug: string }> }>([
-          'workspaces',
-        ]);
-        const wsSlug = workspaces?.workspaces.find((w) => w.id === workspaceId)?.slug;
-        if (!wsSlug) return null;
-        const channels = qc.getQueryData<{
-          categories: Array<{ channels: Array<{ id: string; name: string }> }>;
-          uncategorized: Array<{ id: string; name: string }>;
-        }>(['workspaces', workspaceId, 'channels']);
-        const all = [
-          ...(channels?.uncategorized ?? []),
-          ...(channels?.categories.flatMap((c) => c.channels) ?? []),
-        ];
-        const chName = all.find((c) => c.id === channelId)?.name;
-        if (!chName) return null;
-        return `/w/${wsSlug}/${chName}?msg=${encodeURIComponent(messageId)}`;
-      },
+      resolveMentionUrl: (mention) => resolveMentionUrl(qc, mention),
       navigate: (url: string) => {
         // useNavigate can't be used outside a React component; fall back
         // to pushState + a custom event so the Router picks it up.

@@ -21,5 +21,5 @@ export function OnboardingHost({
   const { data: detail } = useWorkspace(workspaceId);
   const { data: state } = useOnboardingState(slug);
   const show = shouldShowOnboarding(state, detail?.myRole ?? null);
-  return <OnboardingOverlayGate slug={slug} state={state} show={show} />;
+  return <OnboardingOverlayGate key={workspaceId} slug={slug} state={state} show={show} />;
 }

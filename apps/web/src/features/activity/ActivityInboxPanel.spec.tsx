@@ -31,21 +31,24 @@ vi.mock('./useActivity', () => ({
 }));
 
 vi.mock('../workspaces/useWorkspaces', () => ({
-  useMyWorkspaces: () => ({ data: { workspaces: [] } }),
+  useMyWorkspaces: () => ({ data: { workspaces: [{ id: 'ws', slug: 'team' }] } }),
 }));
 
+const navigate = vi.fn();
+const { listChannels, apiRequest } = vi.hoisted(() => ({
+  listChannels: vi.fn(),
+  apiRequest: vi.fn(),
+}));
+vi.mock('../channels/api', () => ({ listChannels }));
+vi.mock('../../lib/api', () => ({ apiRequest }));
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
 }));
 
 const pushToast = vi.fn();
 vi.mock('../../stores/notification-store', () => ({
-  useNotifications: (selector: (s: { push: typeof pushToast }) => unknown) =>
+  useNotifications: (selector: (_s: { push: typeof pushToast }) => unknown) =>
     selector({ push: pushToast }),
-}));
-
-vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ getQueryData: () => undefined }),
 }));
 
 // DS primitives 는 단순 렌더 스텁(아이콘/아바타는 마크업만).
@@ -69,6 +72,9 @@ beforeEach(() => {
   markReadMutate.mockClear();
   markAllMutate.mockClear();
   pushToast.mockClear();
+  navigate.mockClear();
+  listChannels.mockReset();
+  apiRequest.mockReset();
 });
 
 afterEach(() => {
@@ -77,6 +83,79 @@ afterEach(() => {
 });
 
 describe('ActivityInboxPanel (S47 · FR-MN-13)', () => {
+  async function clickMention() {
+    inboxState.data = {
+      pages: [
+        {
+          items: [
+            {
+              activityKey: 'mention:m',
+              kind: 'mention',
+              workspaceId: 'ws',
+              channelId: 'c',
+              messageId: 'm',
+              actorName: 'peer',
+              createdAt: '2025-01-01T00:00:00Z',
+            },
+          ],
+          nextCursor: null,
+        },
+      ],
+    };
+    render(<ActivityInboxPanel />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('activity-inbox-row-mention:m'));
+    });
+  }
+
+  it('캐시가 비어도 카테고리 안의 실제 채널로 이동한다', async () => {
+    listChannels.mockResolvedValue({
+      uncategorized: [],
+      categories: [{ channels: [{ id: 'c', name: 'reviews' }] }],
+    });
+    apiRequest.mockResolvedValue({ message: { id: 'm', parentMessageId: null } });
+    await clickMention();
+    expect(apiRequest).toHaveBeenCalledWith('/workspaces/ws/channels/c/messages/m');
+    expect(navigate).toHaveBeenCalledWith('/w/team/reviews?msg=m');
+  });
+
+  it('가시 목록에서 사라진 채널은 메시지를 요청하거나 이동하지 않는다', async () => {
+    listChannels.mockResolvedValue({
+      uncategorized: [{ id: 'other', name: 'general' }],
+      categories: [],
+    });
+    await clickMention();
+    expect(listChannels).toHaveBeenCalledWith('ws');
+    expect(apiRequest).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '채널을 찾을 수 없습니다' }),
+    );
+  });
+
+  it('메시지 접근이 거절되면 채널 이름과 메시지 ID를 URL에 노출하지 않는다', async () => {
+    listChannels.mockResolvedValue({
+      uncategorized: [{ id: 'c', name: 'reviews' }],
+      categories: [],
+    });
+    apiRequest.mockRejectedValue({ status: 403 });
+    await clickMention();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '접근 권한이 없습니다' }),
+    );
+  });
+
+  it('답글 안에서 멘션하면 스레드 루트를 연다', async () => {
+    listChannels.mockResolvedValue({
+      uncategorized: [{ id: 'c', name: 'reviews' }],
+      categories: [],
+    });
+    apiRequest.mockResolvedValue({ message: { id: 'm', parentMessageId: 'root' } });
+    await clickMention();
+    expect(navigate).toHaveBeenCalledWith('/w/team/reviews?msg=root&thread=root');
+  });
+
   it('패널 루트 role="complementary"(한국어 라벨) + 탭 tablist/tab/tabpanel 패턴', () => {
     render(<ActivityInboxPanel />);
     expect(screen.getByRole('complementary', { name: '알림 인박스' })).toBeTruthy();

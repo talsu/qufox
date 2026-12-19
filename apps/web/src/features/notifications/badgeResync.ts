@@ -27,6 +27,8 @@ export interface BadgeResyncDeps {
 export class BadgeResyncController {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inflight = false;
+  private changedDuringFetch = false;
+  private disposed = false;
   private readonly debounceMs: number;
   private readonly setTimer: (cb: () => void, ms: number) => ReturnType<typeof setTimeout>;
   private readonly clearTimer: (h: ReturnType<typeof setTimeout>) => void;
@@ -39,6 +41,7 @@ export class BadgeResyncController {
 
   /** 트리거(visibilitychange/reconnect). debounce 윈도 안의 연속 호출은 1회로 합친다. */
   request(): void {
+    if (this.disposed) return;
     if (this.timer !== null) {
       this.clearTimer(this.timer);
     }
@@ -48,22 +51,34 @@ export class BadgeResyncController {
     }, this.debounceMs);
   }
 
+  // Unlike reconnects, sustained message traffic must not postpone the fetch
+  // indefinitely. A change after the request started needs one more snapshot.
+  requestChange(): void {
+    if (this.inflight) this.changedDuringFetch = true;
+    else if (this.timer === null) this.request();
+  }
+
   /** 실제 fetch — 진행 중이면 dedup(중복 호출 금지). */
   private async run(): Promise<void> {
     if (this.inflight) return;
     this.inflight = true;
     try {
       const result = await this.deps.fetcher();
-      this.deps.onResult(result);
+      if (!this.disposed) this.deps.onResult(result);
     } catch {
       // 재동기화 실패는 비-치명 — 다음 트리거(visibility/reconnect)가 재시도한다.
     } finally {
       this.inflight = false;
+      if (this.changedDuringFetch) {
+        this.changedDuringFetch = false;
+        this.requestChange();
+      }
     }
   }
 
   /** 보류 중 타이머 정리(teardown). */
   dispose(): void {
+    this.disposed = true;
     if (this.timer !== null) {
       this.clearTimer(this.timer);
       this.timer = null;

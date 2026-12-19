@@ -1,8 +1,6 @@
 import { test, expect } from '@playwright/test';
-
-const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
-const ORIGIN = 'http://localhost:45173';
+import { dmUser, openDm, sendDm } from './dm-fixture';
+import { PW } from '../mobile/_helpers';
 
 test.setTimeout(90_000);
 
@@ -13,58 +11,53 @@ test.setTimeout(90_000);
  * Browser-driven to exercise the MessageList useLayoutEffect.
  */
 test('DM chat scrolls to bottom on mount; history prepend preserves anchor', async ({
-  browser,
+  page,
   request,
 }) => {
   const stamp = Date.now();
-  const slug = `dmsc-${stamp.toString(36)}`;
-  const a = await request.post(`${API}/auth/signup`, {
-    headers: { origin: ORIGIN },
-    data: { email: `dmsc-a-${stamp}@qufox.dev`, username: `dmsca${stamp}`, password: PW },
-  });
-  const aBody = (await a.json()) as { accessToken: string; user: { id: string } };
-  const b = await request.post(`${API}/auth/signup`, {
-    headers: { origin: ORIGIN },
-    data: { email: `dmsc-b-${stamp}@qufox.dev`, username: `dmscb${stamp}`, password: PW },
-  });
-  const bBody = (await b.json()) as { accessToken: string; user: { id: string } };
-  const ws = await request.post(`${API}/workspaces`, {
-    headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
-    data: { name: 'DMsc', slug },
-  });
-  const wsId = ((await ws.json()) as { id: string }).id;
-  const inv = await request.post(`${API}/workspaces/${wsId}/invites`, {
-    headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
-    data: {},
-  });
-  const invCode = ((await inv.json()) as { code: string }).code;
-  await request.post(`${API}/invites/${invCode}/accept`, {
-    headers: { authorization: `Bearer ${bBody.accessToken}`, origin: ORIGIN },
-  });
-  const dm = await request.post(`${API}/me/dms`, {
-    headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
-    data: { userId: bBody.user.id },
-  });
-  const dmCh = ((await dm.json()) as { channelId: string }).channelId;
+  const a = await dmUser(request, `dmsca${stamp}`);
+  const b = await dmUser(request, `dmscb${stamp}`);
+  const dmCh = await openDm(request, a, b);
 
-  // Seed 35 messages so initial page + one prepend fires.
-  for (let i = 0; i < 35; i += 1) {
-    await request.post(`${API}/workspaces/${wsId}/channels/${dmCh}/messages`, {
-      headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
-      data: { idempotencyKey: `dmsc-${stamp}-${i}`, content: `seed ${String(i).padStart(2, '0')}` },
-    });
+  // History pages contain 50 rows. Alternate authors to stay within the
+  // 20 sends/user and 40 sends/channel per 10-second DM windows.
+  for (let i = 0; i < 55; i += 1) {
+    if (i === 40) await new Promise((resolve) => setTimeout(resolve, 10_100));
+    const text = i < 20 ? `older ${i}` : `seed ${String(i - 20).padStart(2, '0')}`;
+    await sendDm(request, i % 2 === 0 ? a : b, dmCh, text);
   }
 
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const page = await context.newPage();
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(`dmsc-a-${stamp}@qufox.dev`);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/login', { waitUntil: 'networkidle' });
+  await page.getByTestId('login-email').fill(a.email);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
-  await page.waitForURL(/\/w\//);
-  await page.goto(`/w/${slug}/dm/${bBody.user.id}?c=${dmCh}`);
-  await expect(page.getByTestId('dm-chat-page')).toBeVisible();
-  await expect(page.getByText('seed 34')).toBeVisible();
+  await expect(page.getByTestId('home-username')).toContainText(a.username);
+  await page.goto(`/dm/${b.id}`);
+  await expect(page.getByTestId('dm-shell-root')).toBeVisible();
+  const list = page.getByTestId('msg-list');
+  await expect(list).toBeVisible();
+  await expect(list.getByText('seed 34', { exact: true })).toBeInViewport();
+  await expect
+    .poll(() => list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+    .toBeLessThanOrEqual(2);
 
-  await context.close();
+  // Approach the <100px fetch threshold first so the virtualizer mounts
+  // the anchor. After prepending, the same message must remain in view.
+  await list.evaluate((el) => {
+    el.scrollTop = 140;
+  });
+  const anchor = list.getByText('older 8', { exact: true });
+  await expect(anchor).toBeInViewport();
+  const history = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith(`/me/dms/${dmCh}/messages`) && url.searchParams.has('before');
+  });
+  await list.evaluate((el) => {
+    el.scrollTop = 80;
+  });
+  expect((await history).ok()).toBe(true);
+  await expect(list.getByText('older 0', { exact: true })).toBeAttached();
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(140);
+  await expect(anchor).toBeInViewport();
 });

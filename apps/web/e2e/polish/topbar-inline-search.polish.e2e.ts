@@ -1,3 +1,5 @@
+import { apiSendMessage } from '../mobile/_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -22,7 +24,7 @@ test('polish: inline search debounce + keyboard nav + no legacy modal (R4-inline
 }) => {
   const stamp = Date.now();
   const slug = `poliis-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `poliis-${stamp}@qufox.dev`, username: `poliis${stamp}`, password: PW },
   });
@@ -31,24 +33,15 @@ test('polish: inline search debounce + keyboard nav + no legacy modal (R4-inline
     headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
     data: { name: 'InlineSearch', slug },
   });
-  const wsId = (await ws.json()).id as string;
-  const ch = await request.post(`${API}/workspaces/${wsId}/channels`, {
-    headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const chId = (await ch.json()).id as string;
+  const { id: wsId, defaultChannelId: chId } = (await ws.json()) as {
+    id: string;
+    defaultChannelId: string;
+  };
   for (const body of ['polish-hello-world', 'polish-another-message', 'unrelated-chatter']) {
-    await request.post(`${API}/workspaces/${wsId}/channels/${chId}/messages`, {
-      headers: {
-        authorization: `Bearer ${token}`,
-        origin: ORIGIN,
-        'idempotency-key': crypto.randomUUID(),
-      },
-      data: { content: body },
-    });
+    await apiSendMessage(request, token, wsId, chId, body);
   }
 
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(`poliis-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
@@ -73,16 +66,18 @@ test('polish: inline search debounce + keyboard nav + no legacy modal (R4-inline
 
   // Arrow-down / up navigates highlight.
   await searchInput.press('ArrowDown');
-  const secondRow = rows.nth(1);
-  if ((await rows.count()) > 1) {
-    await expect(secondRow).toHaveAttribute('data-highlighted', 'true');
-    await searchInput.press('ArrowUp');
-    await expect(rows.first()).toHaveAttribute('data-highlighted', 'true');
-  }
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toHaveAttribute('data-highlighted', 'true');
+  await searchInput.press('ArrowUp');
+  await expect(rows.first()).toHaveAttribute('data-highlighted', 'true');
 
-  // Enter → navigates with ?msg=.
-  await searchInput.press('Enter');
-  await page.waitForURL(/\?msg=/, { timeout: 5_000 });
+  // MessageColumn consumes ?msg= immediately after jumping.
+  const id = (await rows.first().getAttribute('data-testid'))?.slice('search-result-'.length);
+  await Promise.all([
+    page.waitForURL(`/w/${slug}/general?msg=${id}`, { timeout: 5_000 }),
+    searchInput.press('Enter'),
+  ]);
+  await expect(page.locator('[data-jump-highlight="true"]').getByTestId(`msg-${id}`)).toBeVisible();
 
   // Escape closes dropdown on next open.
   await page.getByTestId('topbar-search').click();

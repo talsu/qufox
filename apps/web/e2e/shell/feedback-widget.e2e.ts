@@ -1,3 +1,4 @@
+import { signupDesktop } from './_desktop';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -32,11 +33,8 @@ test('feedback modal submits successfully, 6th hit rate-limited', async ({ page,
 
   // Signup + workspace so the shell renders the BottomBar in the
   // "logged-in channel view" state.
-  await page.goto('/signup');
-  await page.getByTestId('signup-email').fill(email);
-  await page.getByTestId('signup-username').fill(username);
-  await page.getByTestId('signup-password').fill(PW);
-  await page.getByTestId('signup-submit').click();
+  await signupDesktop(page, email, username);
+  await page.goto('/w/new');
   await page.waitForURL(/\/w\/new/);
   await page.getByTestId('ws-name').fill('Fb');
   await page.getByTestId('ws-slug').fill(slug);

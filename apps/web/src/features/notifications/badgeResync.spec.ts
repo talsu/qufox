@@ -59,6 +59,30 @@ describe('BadgeResyncController (S47 · FR-MN-20)', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it('does not drop changes during a slow request or write after disposal', async () => {
+    let finish!: (result: BadgeResyncResult) => void;
+    const fetcher = vi.fn(
+      () =>
+        new Promise<BadgeResyncResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const onResult = vi.fn();
+    const ctrl = new BadgeResyncController({ fetcher, onResult });
+    ctrl.request();
+    await vi.advanceTimersByTimeAsync(500);
+    ctrl.requestChange();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    finish(emptyResult);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    ctrl.dispose();
+    finish(emptyResult);
+    await vi.runAllTimersAsync();
+    expect(onResult).toHaveBeenCalledTimes(1);
+  });
+
   it('30초 polling 타이머를 등록하지 않는다(트리거 없으면 fetch 0)', async () => {
     const fetcher = vi.fn().mockResolvedValue(emptyResult);
     const ctrl = new BadgeResyncController({ fetcher, onResult: vi.fn() });

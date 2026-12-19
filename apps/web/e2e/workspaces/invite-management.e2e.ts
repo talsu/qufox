@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { verifyEmail } from '../auth/verify-email';
 
 // S67 (D13 / FR-W02·W17): 워크스페이스 설정 → '초대 링크' 탭에서 초대 생성(임시 멤버십
 // 토글 포함) → 목록 노출 → 비활성화 흐름을 검증한다. 멤버 관리 탭(S69)은 다루지 않는다.
@@ -17,6 +18,7 @@ test('owner manages invites: create (temporary) → list → revoke', async ({ p
   await page.getByTestId('signup-username').fill(username);
   await page.getByTestId('signup-password').fill(PW);
   await page.getByTestId('signup-submit').click();
+  await verifyEmail(page, email);
   await expect(page.getByTestId('home-username')).toHaveText(username);
 
   await page.goto('/w/new');
@@ -42,11 +44,12 @@ test('owner manages invites: create (temporary) → list → revoke', async ({ p
   // 목록에 1건 노출 + 활성 상태.
   const row = page.getByTestId('invite-row').first();
   await expect(row).toBeVisible();
-  await expect(row.getByTestId('invite-status')).toHaveText('활성');
+  await expect(row.getByTestId('invite-status')).toHaveText('● 활성');
+  await expect(row.getByText('임시 멤버십', { exact: true })).toBeVisible();
 
   // 비활성화(soft revoke) → 상태가 비활성으로 전환.
   await row.getByTestId('invite-revoke').click();
   await expect(page.getByTestId('invite-row').first().getByTestId('invite-status')).toHaveText(
-    '비활성',
+    '○ 비활성',
   );
 });

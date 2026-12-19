@@ -88,6 +88,13 @@ time.sleep(30)
                     pass
                 child.wait(timeout=5)
 
+    def test_denied_probe_is_not_proof_of_exit(self):
+        with patch.object(
+            os, "killpg", side_effect=[PermissionError(), ProcessLookupError()]
+        ):
+            self.assertTrue(run.group_exists(123))
+            self.assertFalse(run.group_exists(123))
+
     def test_group_already_gone(self):
         with sp.Popen([sys.executable, "-c", "pass"], start_new_session=True) as child:
             child.wait(timeout=5)

@@ -287,7 +287,7 @@ export function MessageColumn({
   // S22 (FR-RS-02): 커서 기반 ACK 스케줄러. 5초 디바운스(일반 스크롤) +
   // scroll-to-bottom 즉시 발화. ACK body 에 clientTimestamp(epoch millis) 동봉.
   // DM 채널(workspaceId=null)은 워크스페이스 스코프 ack 엔드포인트가 없으므로
-  // 스케줄러를 가동하지 않는다(legacy DM 읽음 처리는 별도 carryover).
+  // MessageList의 DmReadMarker가 마지막 행이 보일 때만 channel:read를 보낸다.
   const ackMut = useAckChannelRead(workspaceId ?? undefined);
   const ackMutRef = useRef(ackMut);
   ackMutRef.current = ackMut;
@@ -319,7 +319,7 @@ export function MessageColumn({
 
   const onReadCursor = useCallback(
     (cursor: { lastMessageId: string; atBottom: boolean }) => {
-      // DM 은 ack 엔드포인트 미존재 → 스킵.
+      // DM은 백그라운드나 화면 밖 메시지를 디바운스 ACK하지 않는다.
       if (workspaceId === null) return;
       // UUID 가 아닌 낙관적 임시 id(tmp-…)는 ACK 대상이 아니다.
       if (cursor.lastMessageId.startsWith('tmp-')) return;

@@ -1,3 +1,4 @@
+import { signupDesktop } from '../shell/_desktop';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -5,19 +6,17 @@ const API = 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(60_000);
-test('archive channel → updates rejected with 409 → unarchive allows updates again', async ({ page, request }) => {
+test('archive channel → updates rejected with 409 → unarchive allows updates again', async ({
+  page,
+  request,
+}) => {
   const stamp = Date.now();
   const slug = `ch-arc-${stamp.toString(36)}`;
   const email = `charc-${stamp}@qufox.dev`;
   const username = `charc${stamp}`;
 
   // Setup via UI: signup + create workspace
-  await page.goto('/signup');
-  await page.getByTestId('signup-email').fill(email);
-  await page.getByTestId('signup-username').fill(username);
-  await page.getByTestId('signup-password').fill(PW);
-  await page.getByTestId('signup-submit').click();
-  await expect(page.getByTestId('home-username')).toHaveText(username);
+  await signupDesktop(page, email, username);
 
   await page.goto('/w/new');
   await page.getByTestId('ws-name').fill('Archive');
@@ -26,8 +25,9 @@ test('archive channel → updates rejected with 409 → unarchive allows updates
   await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
 
   const channelName = `to-archive-${stamp.toString(36)}`;
-  await page.getByTestId('new-channel-name').fill(channelName);
-  await page.getByTestId('new-channel-submit').click();
+  await page.getByTestId('channel-default-add').click();
+  await page.getByTestId('create-channel-name').fill(channelName);
+  await page.getByTestId('create-channel-submit').click();
   await expect(page.getByTestId(`channel-${channelName}`)).toBeVisible();
 
   // Archive + patch + unarchive via API

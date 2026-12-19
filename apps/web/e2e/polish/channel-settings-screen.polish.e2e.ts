@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -21,7 +22,7 @@ test('polish: channel settings save + cancel + delete stack (R4-channel-settings
 }) => {
   const stamp = Date.now();
   const slug = `polcs-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `polcs-${stamp}@qufox.dev`, username: `polcs${stamp}`, password: PW },
   });
@@ -31,12 +32,13 @@ test('polish: channel settings save + cancel + delete stack (R4-channel-settings
     data: { name: 'ChanSettings', slug },
   });
   const wsId = (await ws.json()).id as string;
-  await request.post(`${API}/workspaces/${wsId}/channels`, {
+  const extra = await request.post(`${API}/workspaces/${wsId}/channels`, {
     headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
+    data: { name: 'temporary', type: 'TEXT' },
   });
+  expect(extra.status()).toBe(201);
 
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(`polcs-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
@@ -63,10 +65,17 @@ test('polish: channel settings save + cancel + delete stack (R4-channel-settings
   await expect(page.getByTestId('channel-settings')).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/w/${slug}/general(\\?|$)`));
 
-  // Re-open, click Delete action → confirm dialog sits above settings.
+  // The automatically created general channel is protected. Check that
+  // protection and exercise the real destructive dialog on a second channel.
   await channelRow.hover();
   await page.getByTestId('channel-settings-btn-general').click();
   await expect(page.getByTestId('channel-settings')).toBeVisible();
+  await expect(page.getByTestId('channel-settings-nav-delete')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('channel-settings')).toHaveCount(0);
+  await page.getByTestId('channel-temporary').hover();
+  await page.getByTestId('channel-settings-btn-temporary').click();
+  await expect(page.getByTestId('channel-settings-nav-delete')).toBeEnabled();
   await page.getByTestId('channel-settings-nav-delete').click();
 
   // Confirm dialog (qf-modal) should be visible and z-ordered above.

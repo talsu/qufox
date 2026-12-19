@@ -3071,7 +3071,9 @@ export class MessagesService {
     if (args.visibleFrom) {
       params.push(args.visibleFrom);
       const idx = params.length;
-      visibleFromSql = `AND "createdAt" >= $${idx}::timestamptz`;
+      // createdAt stores UTC as timestamp without time zone. Convert only the
+      // cutoff so the session time zone cannot hide or expose DM history.
+      visibleFromSql = `AND "createdAt" >= ($${idx}::timestamptz AT TIME ZONE 'UTC')`;
     }
 
     // task-014-B: channel list is ROOTS ONLY. Replies live behind the

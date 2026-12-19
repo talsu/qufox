@@ -1,3 +1,4 @@
+import { signupDesktop } from './_desktop';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -27,14 +28,8 @@ test('sidebar onboarding card progresses 0→4 then auto-dismisses', async ({ pa
   const username = `onb${stamp}`;
 
   // 1. fresh signup
-  await page.goto('/signup');
-  await page.getByTestId('signup-email').fill(email);
-  await page.getByTestId('signup-username').fill(username);
-  await page.getByTestId('signup-password').fill(PW);
-  await page.getByTestId('signup-submit').click();
-  // Fresh users have no workspace → app redirects to /w/new. Stop before
-  // creating a workspace so the "0/4" state is observable on the route
-  // we land on (BottomBar is visible on /w/new too).
+  await signupDesktop(page, email, username);
+  await page.goto('/w/new');
   await page.waitForURL(/\/w\/new/);
 
   // The OnboardingCard only mounts inside the full shell (/w/:slug).
@@ -89,10 +84,12 @@ test('sidebar onboarding card progresses 0→4 then auto-dismisses', async ({ pa
     data: { content: 'hello world' },
   });
   await page.reload();
+  await expect(page.getByTestId('channel-general')).toBeVisible();
   await expect(card).toHaveCount(0);
 
   // 6. reload → still hidden (dismiss state persisted to localStorage)
   await page.reload();
+  await expect(page.getByTestId('channel-general')).toBeVisible();
   await expect(card).toHaveCount(0);
 });
 
@@ -104,11 +101,8 @@ test('manual ✕ dismisses the card and the state persists across reload', async
   const email = `onb-x-${stamp}@qufox.dev`;
   const username = `onbx${stamp}`;
 
-  await page.goto('/signup');
-  await page.getByTestId('signup-email').fill(email);
-  await page.getByTestId('signup-username').fill(username);
-  await page.getByTestId('signup-password').fill(PW);
-  await page.getByTestId('signup-submit').click();
+  await signupDesktop(page, email, username);
+  await page.goto('/w/new');
   await page.waitForURL(/\/w\/new/);
 
   const slug = `onbx-${stamp.toString(36)}`;
@@ -123,6 +117,7 @@ test('manual ✕ dismisses the card and the state persists across reload', async
 
   // Reload — localStorage `qufox.onboarding.dismissed=true` still holds.
   await page.reload();
+  await expect(page.getByTestId('channel-general')).toBeVisible();
   await expect(page.getByTestId('onboarding-card')).toHaveCount(0);
 
   // Confirm via API helper the 4 counters are still <4 so the card

@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -10,7 +11,7 @@ test('activity filter tabs switch filter + URL cache segregation', async ({ brow
   const stamp = Date.now();
   const slug = `actf-${stamp.toString(36)}`;
   const email = `actf-${stamp}@qufox.dev`;
-  const me = await request.post(`${API}/auth/signup`, {
+  const me = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email, username: `actf${stamp}`, password: PW },
   });
@@ -19,15 +20,15 @@ test('activity filter tabs switch filter + URL cache segregation', async ({ brow
     headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
     data: { name: 'ActF', slug },
   });
-  void ws; // workspace created just so the user has a home
+  expect(ws.ok()).toBeTruthy();
 
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
-  await page.waitForURL(/\/w\//);
+  await expect(page.getByTestId('home-username')).toContainText(`actf${stamp}`);
   await page.goto('/activity');
 
   await expect(page.getByTestId('activity-tab-all')).toHaveAttribute('aria-selected', 'true');

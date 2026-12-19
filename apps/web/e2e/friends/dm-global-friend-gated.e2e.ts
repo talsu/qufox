@@ -1,3 +1,5 @@
+import { inviteAndJoin } from '../mobile/_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -12,12 +14,12 @@ test.setTimeout(60_000);
  */
 test('POST /me/dms is friend-gated — FRIEND_NOT_FOUND unless ACCEPTED', async ({ request }) => {
   const stamp = Date.now();
-  const a = await request.post(`${API}/auth/signup`, {
+  const a = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dmg-a-${stamp}@qufox.dev`, username: `dmga${stamp}`, password: PW },
   });
   const aBody = (await a.json()) as { accessToken: string; user: { id: string } };
-  const b = await request.post(`${API}/auth/signup`, {
+  const b = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dmg-b-${stamp}@qufox.dev`, username: `dmgb${stamp}`, password: PW },
   });
@@ -36,15 +38,9 @@ test('POST /me/dms is friend-gated — FRIEND_NOT_FOUND unless ACCEPTED', async 
     headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
     data: { name: 'Shared', slug: `sh-${stamp.toString(36)}` },
   });
+  await expect(ws).toBeOK();
   const wsBody = (await ws.json()) as { id: string };
-  const inv = await request.post(`${API}/workspaces/${wsBody.id}/invites`, {
-    headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
-    data: {},
-  });
-  const code = ((await inv.json()) as { code: string }).code;
-  await request.post(`${API}/invites/${code}/accept`, {
-    headers: { authorization: `Bearer ${bBody.accessToken}`, origin: ORIGIN },
-  });
+  await inviteAndJoin(request, aBody.accessToken, wsBody.id, bBody.accessToken);
 
   // Friendship PENDING still insufficient — only ACCEPTED passes.
   const req = await request.post(`${API}/me/friends/requests`, {

@@ -76,8 +76,12 @@ export function createWorkspace(input: CreateWorkspaceRequest): Promise<Workspac
   return apiRequest('/workspaces', { method: 'POST', body: input });
 }
 
-export function getWorkspace(id: string): Promise<WorkspaceWithMyRole> {
-  return apiRequest(`/workspaces/${id}`);
+export async function getWorkspace(id: string): Promise<WorkspaceWithMyRole> {
+  // The detail endpoint wraps the workspace; consumers read a flat WorkspaceWithMyRole.
+  const { workspace, myRole } = await apiRequest<{ workspace: Workspace; myRole: WorkspaceRole }>(
+    `/workspaces/${id}`,
+  );
+  return { ...workspace, myRole };
 }
 
 export function updateWorkspace(id: string, input: UpdateWorkspaceRequest): Promise<Workspace> {

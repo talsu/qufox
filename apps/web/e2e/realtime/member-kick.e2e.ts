@@ -1,3 +1,5 @@
+import { signupUI, acceptInvite } from '../messages/_desktop';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -12,7 +14,7 @@ test('realtime: owner removes member → member WS disconnects and UI shows work
   const stamp = Date.now();
   const slug = `rt-k-${stamp.toString(36)}`;
 
-  const ownerRes = await request.post(`${API}/auth/signup`, {
+  const ownerRes = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `rtk-own-${stamp}@qufox.dev`, username: `rtkown${stamp}`, password: PW },
   });
@@ -31,33 +33,37 @@ test('realtime: owner removes member → member WS disconnects and UI shows work
   const memberEmail = `rtk-b-${stamp}@qufox.dev`;
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
-  await pageB.goto('/signup');
-  await pageB.getByTestId('signup-email').fill(memberEmail);
-  await pageB.getByTestId('signup-username').fill(`rtkb${stamp}`);
-  await pageB.getByTestId('signup-password').fill(PW);
-  await pageB.getByTestId('signup-submit').click();
-  await pageB.goto(`/invite/${code}`);
-  await pageB.getByTestId('invite-accept').click();
-  await expect(pageB).toHaveURL(new RegExp(`/w/${slug}$`));
+  await signupUI(pageB, memberEmail, `rtkb${stamp}`);
+  await acceptInvite(pageB, code, slug);
 
   // Discover member userId via API.
   const loginB = await request.post(`${API}/auth/login`, {
     headers: { origin: ORIGIN },
     data: { email: memberEmail, password: PW },
   });
-  const bUserId = (await loginB.json()).user.id as string;
+  expect(loginB.ok()).toBe(true);
+  const { user, accessToken } = (await loginB.json()) as {
+    user: { id: string };
+    accessToken: string;
+  };
 
-  // Owner kicks member
-  await request.delete(`${API}/workspaces/${ws.id}/members/${bUserId}`, {
+  // With no workspaces the shell redirects to /dm instead of showing not-found.
+  const other = await request.post(`${API}/workspaces`, {
+    headers: { authorization: `Bearer ${accessToken}`, origin: ORIGIN },
+    data: { name: 'Other', slug: `other-${stamp.toString(36)}` },
+  });
+  expect(other.ok()).toBe(true);
+  const kicked = await request.delete(`${API}/workspaces/${ws.id}/members/${user.id}`, {
     headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
   });
 
+  expect(kicked.ok()).toBe(true);
   // Member's page should flip to "workspace not found" — our existing
   // WorkspaceLayout renders that when `useMyWorkspaces()` returns without
   // the slug (which is the post-refetch state). The WS disconnect prompts
   // React Query to refetch on focus; we manually reload to deterministic.
   await pageB.reload();
-  await expect(pageB.getByTestId('ws-not-found')).toBeVisible({ timeout: 5_000 });
+  await expect(pageB.getByTestId('shell-ws-not-found')).toBeVisible({ timeout: 5_000 });
 
   await ctxB.close();
 });

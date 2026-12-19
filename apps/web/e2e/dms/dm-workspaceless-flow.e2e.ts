@@ -1,3 +1,5 @@
+import { becomeFriends } from './_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -12,7 +14,6 @@ import { test, expect } from '@playwright/test';
  */
 
 const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(120_000);
@@ -21,7 +22,7 @@ async function signup(request: import('@playwright/test').APIRequestContext, pre
   const stamp = `${Date.now()}${Math.floor(Math.random() * 99999)}`;
   const email = `${prefix}-${stamp}@qufox.dev`;
   const username = `${prefix}${stamp}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });
@@ -30,36 +31,30 @@ async function signup(request: import('@playwright/test').APIRequestContext, pre
   return { email, username, userId: body.user.id, accessToken: body.accessToken };
 }
 
-async function befriend(
-  request: import('@playwright/test').APIRequestContext,
-  a: { accessToken: string },
-  b: { accessToken: string; username: string },
-) {
-  const req = await request.post(`${API}/me/friends/requests`, {
-    headers: { authorization: `Bearer ${a.accessToken}`, origin: ORIGIN },
-    data: { username: b.username },
-  });
-  const friendshipId = ((await req.json()) as { id: string }).id;
-  await request.post(`${API}/me/friends/${friendshipId}/accept`, {
-    headers: { authorization: `Bearer ${b.accessToken}`, origin: ORIGIN },
-  });
-}
-
 async function loginUI(page: import('@playwright/test').Page, email: string) {
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
+  await page.waitForURL((url) => url.pathname !== '/login');
+}
+
+// A rendered optimistic bubble alone does not guarantee a persisted message.
+function waitForDmSend(page: import('@playwright/test').Page) {
+  return page.waitForResponse(
+    (res) => res.request().method() === 'POST' && /\/me\/dms\/[^/]+\/messages$/.test(res.url()),
+  );
 }
 
 test('desktop: workspaceless DM send + history survives reload', async ({ browser, request }) => {
   const a = await signup(request, 'dwa');
   const b = await signup(request, 'dwb');
-  await befriend(request, a, b);
+  await becomeFriends(request, a.accessToken, b.accessToken, b.username);
 
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   await loginUI(page, a.email);
+  await expect(page.getByTestId('home-username')).toBeVisible();
   await page.goto('/dm');
   await expect(page.getByTestId('dm-shell-root')).toBeVisible();
 
@@ -72,7 +67,9 @@ test('desktop: workspaceless DM send + history survives reload', async ({ browse
   // Wait for the message column to mount.
   await expect(page.getByTestId(`msg-column-${b.username}`)).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('msg-input').fill('hello workspaceless');
+  const sent = waitForDmSend(page);
   await page.getByTestId('msg-input').press('Enter');
+  expect((await sent).ok()).toBeTruthy();
   await expect(page.getByText('hello workspaceless').first()).toBeVisible();
 
   // Reload — history should still be there.
@@ -85,12 +82,12 @@ test('desktop: workspaceless DM send + history survives reload', async ({ browse
 test('mobile (375x667): same flow via /dms list', async ({ browser, request }) => {
   const a = await signup(request, 'dwma');
   const b = await signup(request, 'dwmb');
-  await befriend(request, a, b);
+  await becomeFriends(request, a.accessToken, b.accessToken, b.username);
 
   const ctx = await browser.newContext({ viewport: { width: 375, height: 667 } });
   const page = await ctx.newPage();
   await loginUI(page, a.email);
-  // Mobile lands on /dm too post-038 hot-fix d72b606.
+  // Open the mobile DM list after login.
   await page.goto('/dms');
   await expect(page.getByTestId('mobile-dm-list')).toBeVisible();
 
@@ -102,7 +99,9 @@ test('mobile (375x667): same flow via /dms list', async ({ browser, request }) =
   await expect(page.getByTestId('mobile-dm-chat')).toBeVisible();
 
   await page.getByTestId('mobile-msg-input').fill('hello mobile workspaceless');
+  const sent = waitForDmSend(page);
   await page.getByTestId('mobile-composer-send').click();
+  expect((await sent).ok()).toBeTruthy();
   await expect(page.getByText('hello mobile workspaceless').first()).toBeVisible({
     timeout: 15_000,
   });

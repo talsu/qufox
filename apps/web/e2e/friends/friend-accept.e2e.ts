@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -8,12 +9,12 @@ test.setTimeout(60_000);
 
 test('friend accept moves PENDING → ACCEPTED for both users', async ({ request }) => {
   const stamp = Date.now();
-  const a = await request.post(`${API}/auth/signup`, {
+  const a = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `fra-a-${stamp}@qufox.dev`, username: `fraa${stamp}`, password: PW },
   });
   const aBody = (await a.json()) as { accessToken: string };
-  const b = await request.post(`${API}/auth/signup`, {
+  const b = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `fra-b-${stamp}@qufox.dev`, username: `frab${stamp}`, password: PW },
   });

@@ -1,3 +1,5 @@
+import { apiSendMessage } from './mobile/_helpers';
+import { verifiedSignup } from './verified-signup';
 import { test, expect, type BrowserContext } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -11,7 +13,7 @@ async function signupAndToken(
   email: string,
   username: string,
 ): Promise<{ accessToken: string; userId: string }> {
-  const r = await ctx.request.post(`${API}/auth/signup`, {
+  const r = await verifiedSignup(ctx.request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });
@@ -21,7 +23,7 @@ async function signupAndToken(
 }
 
 /**
- * Task-015-C: Ctrl+/ opens search → typed query returns results → click
+ * Task-015-C: Keyboard search via command palette → typed query returns results → click
  * navigates with ?msg=<id>. Also verifies private channel messages are
  * filtered out for a non-member.
  */
@@ -38,7 +40,7 @@ test('search overlay: type hello, see highlighted result, click → ?msg=', asyn
     headers: { authorization: `Bearer ${a.accessToken}`, origin: ORIGIN },
     data: { name: 'Search E2E', slug: `src-${stamp.toString(36)}` },
   });
-  const workspace = (await wsRes.json()) as { id: string; slug: string };
+  const workspace = (await wsRes.json()) as { id: string; slug: string; defaultChannelId: string };
 
   const inv = await aCtx.request.post(`${API}/workspaces/${workspace.id}/invites`, {
     headers: { authorization: `Bearer ${a.accessToken}`, origin: ORIGIN },
@@ -49,53 +51,54 @@ test('search overlay: type hello, see highlighted result, click → ?msg=', asyn
     headers: { authorization: `Bearer ${b.accessToken}`, origin: ORIGIN },
   });
 
-  const pub = await aCtx.request.post(`${API}/workspaces/${workspace.id}/channels`, {
-    headers: { authorization: `Bearer ${a.accessToken}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const general = (await pub.json()) as { id: string; name: string };
+  const general = { id: workspace.defaultChannelId, name: 'general' };
   const priv = await aCtx.request.post(`${API}/workspaces/${workspace.id}/channels`, {
     headers: { authorization: `Bearer ${a.accessToken}`, origin: ORIGIN },
     data: { name: 'leadership', type: 'TEXT', isPrivate: true },
   });
   const leadership = (await priv.json()) as { id: string; name: string };
 
-  await aCtx.request.post(`${API}/workspaces/${workspace.id}/channels/${general.id}/messages`, {
-    headers: {
-      authorization: `Bearer ${a.accessToken}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    data: { content: 'hello world from A' },
-  });
-  await aCtx.request.post(`${API}/workspaces/${workspace.id}/channels/${leadership.id}/messages`, {
-    headers: {
-      authorization: `Bearer ${a.accessToken}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    data: { content: 'hello private secret' },
-  });
+  const messageId = await apiSendMessage(
+    aCtx.request,
+    a.accessToken,
+    workspace.id,
+    general.id,
+    'hello world from A',
+  );
+  await apiSendMessage(
+    aCtx.request,
+    a.accessToken,
+    workspace.id,
+    leadership.id,
+    'hello private secret',
+  );
 
+  // Do not carry the API signup session into the login UI.
+  await bCtx.clearCookies();
   const bPage = await bCtx.newPage();
-  await bPage.goto('/login');
+  await bPage.goto('/login', { waitUntil: 'networkidle' });
   await bPage.fill('[data-testid=login-email]', `src-b-${stamp}@qufox.dev`);
   await bPage.fill('[data-testid=login-password]', PW);
   await bPage.click('[data-testid=login-submit]');
-  await bPage.waitForURL(/\/w\//);
+  await expect(bPage.getByTestId('home-username')).toContainText(`srcb${stamp}`);
   await bPage.goto(`/w/${workspace.slug}/${general.name}`);
 
-  // Ctrl+/ focuses the inline topbar search + opens the result
-  // dropdown once the 300ms debounce elapses.
-  await bPage.keyboard.press('Control+/');
+  // Ctrl+/ now opens shortcut help; use the palette search action.
+  await expect(bPage.getByTestId('topbar-search')).toBeVisible();
+  // Global shortcuts ignore events from the auto-focused composer.
+  await expect(bPage.getByTestId(`msg-${messageId}`)).toBeVisible();
+  await bPage.getByTestId('topbar-activity-bell').press('Control+Shift+k');
+  const palette = bPage.getByTestId('palette-input');
+  await expect(palette).toBeVisible();
+  await palette.fill('메시지 검색 포커스');
+  await palette.press('Enter');
   await expect(bPage.getByTestId('topbar-search')).toBeFocused();
   await bPage.getByTestId('topbar-search').fill('hello');
 
-  // Wait past the 300ms debounce.
-  await bPage.waitForTimeout(450);
   await expect(bPage.getByTestId('search-results')).toBeVisible({ timeout: 5_000 });
   const pubResult = bPage.locator(`[data-testid^=search-result-]`).first();
   await expect(pubResult).toBeVisible();
+  await expect(pubResult).toHaveAttribute('data-testid', `search-result-${messageId}`);
   // Snippet must have the mark tag + NOT expose the private channel.
   const snippetHtml = await pubResult.locator('p').innerHTML();
   expect(snippetHtml).toContain('<mark>hello</mark>');
@@ -112,10 +115,14 @@ test('search overlay: type hello, see highlighted result, click → ?msg=', asyn
   // Click → navigates with ?msg= and collapses the dropdown. The
   // topbar input itself stays mounted (it lives in the chat chrome),
   // only the results dropdown goes away.
-  await pubResult.click();
-  await bPage.waitForURL(/\?msg=/);
-  expect(bPage.url()).toContain(`/w/${workspace.slug}/${general.name}`);
-  expect(bPage.url()).toContain('?msg=');
+  // Register before clicking: the app removes ?msg= once the jump completes.
+  await Promise.all([
+    bPage.waitForURL(`/w/${workspace.slug}/${general.name}?msg=${messageId}`, { timeout: 5_000 }),
+    pubResult.click(),
+  ]);
+  await expect(
+    bPage.locator('[data-jump-highlight="true"]').getByTestId(`msg-${messageId}`),
+  ).toBeVisible();
   await expect(bPage.getByTestId('search-dropdown')).toHaveCount(0);
 
   await bPage.close();

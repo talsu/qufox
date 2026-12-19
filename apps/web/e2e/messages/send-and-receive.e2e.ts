@@ -1,3 +1,5 @@
+import { signupUI, acceptInvite } from './_desktop';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -13,7 +15,7 @@ test('send + see message in the same browser; second browser needs reload (task-
   const slug = `ms-s-${stamp.toString(36)}`;
 
   // Owner setup
-  const ownerRes = await request.post(`${API}/auth/signup`, {
+  const ownerRes = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `ms-own-${stamp}@qufox.dev`, username: `msown${stamp}`, password: PW },
   });
@@ -39,32 +41,21 @@ test('send + see message in the same browser; second browser needs reload (task-
   // Member B signs up + accepts invite via UI
   const ctxA = await browser.newContext();
   const pageA = await ctxA.newPage();
-  await pageA.goto('/signup');
-  await pageA.getByTestId('signup-email').fill(`ms-a-${stamp}@qufox.dev`);
-  await pageA.getByTestId('signup-username').fill(`msa${stamp}`);
-  await pageA.getByTestId('signup-password').fill(PW);
-  await pageA.getByTestId('signup-submit').click();
-  await pageA.goto(`/invite/${code}`);
-  await pageA.getByTestId('invite-accept').click();
-  await expect(pageA).toHaveURL(new RegExp(`/w/${slug}$`));
+  await signupUI(pageA, `ms-a-${stamp}@qufox.dev`, `msa${stamp}`);
+  await acceptInvite(pageA, code, slug);
   await pageA.goto(`/w/${slug}/${channelName}`);
 
   // Browser A sends a message
   await pageA.getByTestId('msg-input').fill('hello from A');
-  await pageA.getByTestId('msg-send').click();
+  await pageA.getByTestId('msg-input').press('Enter');
   await expect(pageA.getByText('hello from A')).toBeVisible();
 
   // Browser B (different user) — without the realtime fan-out from task-005,
   // a plain load should see the message via the history GET.
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
-  await pageB.goto('/signup');
-  await pageB.getByTestId('signup-email').fill(`ms-b-${stamp}@qufox.dev`);
-  await pageB.getByTestId('signup-username').fill(`msb${stamp}`);
-  await pageB.getByTestId('signup-password').fill(PW);
-  await pageB.getByTestId('signup-submit').click();
-  await pageB.goto(`/invite/${code}`);
-  await pageB.getByTestId('invite-accept').click();
+  await signupUI(pageB, `ms-b-${stamp}@qufox.dev`, `msb${stamp}`);
+  await acceptInvite(pageB, code, slug);
   await pageB.goto(`/w/${slug}/${channelName}`);
   await expect(pageB.getByText('hello from A')).toBeVisible();
 

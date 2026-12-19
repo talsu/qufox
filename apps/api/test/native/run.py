@@ -85,6 +85,10 @@ def run():
 def group_exists(pgid):
     try:
         os.killpg(pgid, 0)
+    except PermissionError:
+        # macOS may deny the probe while the last worker is being reaped.
+        # Only ESRCH proves exit. Keep waiting within stop_group's deadline.
+        return True
     except ProcessLookupError:
         return False
     return True

@@ -1,8 +1,6 @@
+import { apiSendMessage } from '../mobile/_helpers';
+import { createMessageChannel, sendMessage } from './_desktop';
 import { test, expect } from '@playwright/test';
-
-const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
-const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(60_000);
 test('edit own message → shows (edited); delete → placeholder', async ({ page, request }) => {
@@ -11,45 +9,21 @@ test('edit own message → shows (edited); delete → placeholder', async ({ pag
   const email = `msed-${stamp}@qufox.dev`;
   const username = `msed${stamp}`;
 
-  await page.goto('/signup');
-  await page.getByTestId('signup-email').fill(email);
-  await page.getByTestId('signup-username').fill(username);
-  await page.getByTestId('signup-password').fill(PW);
-  await page.getByTestId('signup-submit').click();
-  await expect(page.getByTestId('home-username')).toHaveText(username);
-
-  await page.goto('/w/new');
-  await page.getByTestId('ws-name').fill('Edit');
-  await page.getByTestId('ws-slug').fill(slug);
-  await page.getByTestId('ws-create-submit').click();
-  await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
-
-  // Create channel via API for deterministic timing
-  const loginRes = await request.post(`${API}/auth/login`, {
-    headers: { origin: ORIGIN },
-    data: { email, password: PW },
+  const { token, workspaceId, channelId } = await createMessageChannel(page, request, {
+    email,
+    username,
+    slug,
+    name: 'Edit',
+    channel: `ed-${stamp.toString(36).slice(-5)}`,
   });
-  const token = (await loginRes.json()).accessToken as string;
-  const list = await request.get(`${API}/workspaces`, {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  const ws = (await list.json()).workspaces.find((w: { slug: string }) => w.slug === slug);
-  const chRes = await request.post(`${API}/workspaces/${ws.id}/channels`, {
-    headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
-    data: { name: `ed-${stamp.toString(36).slice(-5)}`, type: 'TEXT' },
-  });
-  const channelName: string = (await chRes.json()).name;
+  const idPart = await sendMessage(page, 'first draft');
+  expect(idPart).toBeTruthy();
 
-  await page.goto(`/w/${slug}/${channelName}`);
-  await page.getByTestId('msg-input').fill('first draft');
-  await page.getByTestId('msg-send').click();
-  const mine = page.getByText('first draft').first();
-  await expect(mine).toBeVisible();
-  const msgId = await mine
-    .locator('xpath=ancestor::*[starts-with(@data-testid, "msg-")]')
-    .getAttribute('data-testid');
-  expect(msgId).toBeTruthy();
-  const idPart = msgId!.replace(/^msg-/, '');
+  // FR-MSG-09: only roots with replies leave a placeholder after deletion.
+  await apiSendMessage(request, token, workspaceId, channelId, 'child reply', {
+    parentMessageId: idPart,
+  });
+  await expect(page.getByTestId(`thread-open-${idPart}`)).toBeVisible();
 
   // Edit + delete live under the unified "⋯" more menu (DS parity).
   await page.getByTestId(`msg-${idPart}`).hover();
@@ -59,6 +33,10 @@ test('edit own message → shows (edited); delete → placeholder', async ({ pag
   await page.getByTestId(`msg-edit-save-${idPart}`).click();
   await expect(page.getByTestId(`msg-edited-${idPart}`)).toBeVisible();
   await expect(page.getByText('final version')).toBeVisible();
+  // Saving remounts the toolbar; dismiss a restored menu before reopening it.
+  if (await page.getByTestId(`msg-delete-${idPart}`).isVisible()) {
+    await page.keyboard.press('Escape');
+  }
 
   await page.getByTestId(`msg-${idPart}`).hover();
   await page.getByTestId(`msg-more-btn-${idPart}`).click();

@@ -1,3 +1,5 @@
+import { signupUI, acceptInvite } from '../messages/_desktop';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -8,7 +10,7 @@ test.setTimeout(90_000);
 test('realtime: A sends, B sees within 2s (WS fan-out)', async ({ browser, request }) => {
   const stamp = Date.now();
   const slug = `rt-sr-${stamp.toString(36)}`;
-  const ownerRes = await request.post(`${API}/auth/signup`, {
+  const ownerRes = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `rt-own-${stamp}@qufox.dev`, username: `rtown${stamp}`, password: PW },
   });
@@ -31,23 +33,13 @@ test('realtime: A sends, B sees within 2s (WS fan-out)', async ({ browser, reque
 
   const ctxA = await browser.newContext();
   const pageA = await ctxA.newPage();
-  await pageA.goto('/signup');
-  await pageA.getByTestId('signup-email').fill(`rt-a-${stamp}@qufox.dev`);
-  await pageA.getByTestId('signup-username').fill(`rta${stamp}`);
-  await pageA.getByTestId('signup-password').fill(PW);
-  await pageA.getByTestId('signup-submit').click();
-  await pageA.goto(`/invite/${code}`);
-  await pageA.getByTestId('invite-accept').click();
+  await signupUI(pageA, `rt-a-${stamp}@qufox.dev`, `rta${stamp}`);
+  await acceptInvite(pageA, code, slug);
 
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
-  await pageB.goto('/signup');
-  await pageB.getByTestId('signup-email').fill(`rt-b-${stamp}@qufox.dev`);
-  await pageB.getByTestId('signup-username').fill(`rtb${stamp}`);
-  await pageB.getByTestId('signup-password').fill(PW);
-  await pageB.getByTestId('signup-submit').click();
-  await pageB.goto(`/invite/${code}`);
-  await pageB.getByTestId('invite-accept').click();
+  await signupUI(pageB, `rt-b-${stamp}@qufox.dev`, `rtb${stamp}`);
+  await acceptInvite(pageB, code, slug);
 
   // Both navigate into the channel; B keeps it open, A posts.
   await Promise.all([
@@ -55,8 +47,9 @@ test('realtime: A sends, B sees within 2s (WS fan-out)', async ({ browser, reque
     pageB.goto(`/w/${slug}/${channelName}`),
   ]);
 
+  await expect(pageB.getByTestId('msg-input')).toBeVisible();
   await pageA.getByTestId('msg-input').fill('live hi');
-  await pageA.getByTestId('msg-send').click();
+  await pageA.getByTestId('msg-input').press('Enter');
 
   // Without realtime the message would only appear on reload. Assert B sees
   // it within 2s — this is the task-005 contract.
