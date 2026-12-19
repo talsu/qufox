@@ -38,14 +38,7 @@ test('polish: presence offline flips after force-close within presence session T
   const peerToken = (await peer.json()).accessToken as string;
   await inviteAndJoin(request, ownerToken, wsId, peerToken);
 
-  const ctxA = await browser.newContext();
-  const pageA = await ctxA.newPage();
-  await pageA.goto('/login', { waitUntil: 'networkidle' });
-  await pageA.getByTestId('login-email').fill(`polp-o-${stamp}@qufox.dev`);
-  await pageA.getByTestId('login-password').fill(PW);
-  await pageA.getByTestId('login-submit').click();
-  await expect(pageA).toHaveURL(new RegExp(`/w/${slug}`));
-
+  // Ready the observer first: peer login can outlast the E2E server's 5s idle window.
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
   await pageB.goto('/login', { waitUntil: 'networkidle' });
@@ -58,6 +51,15 @@ test('polish: presence offline flips after force-close within presence session T
   const row = pageB
     .locator('[data-presence]')
     .filter({ has: pageB.getByTestId(`member-${ownerUsername}`) });
+  await expect(row).toBeVisible();
+
+  const ctxA = await browser.newContext();
+  const pageA = await ctxA.newPage();
+  await pageA.goto('/login', { waitUntil: 'networkidle' });
+  await pageA.getByTestId('login-email').fill(`polp-o-${stamp}@qufox.dev`);
+  await pageA.getByTestId('login-password').fill(PW);
+  await pageA.getByTestId('login-submit').click();
+  await expect(pageA).toHaveURL(new RegExp(`/w/${slug}`));
   await expect(row).toHaveAttribute('data-presence', 'online', { timeout: 5000 });
 
   const graceMs = PRESENCE_OFFLINE_GRACE * 1000;

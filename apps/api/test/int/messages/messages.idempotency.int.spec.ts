@@ -7,7 +7,8 @@ let env: MsgIntEnv;
 let stack: Awaited<ReturnType<typeof seedMessageStack>>;
 
 beforeAll(async () => {
-  env = await setupMsgIntEnv();
+  // Match the small CI pool: the winning INSERT must not need a sixth connection.
+  env = await setupMsgIntEnv({ connectionLimit: 5 });
   stack = await seedMessageStack(env.baseUrl);
 }, 240_000);
 
@@ -30,27 +31,75 @@ async function send(content: string, key: string | null, token = stack.member.ac
   return req;
 }
 
+// Hold each transaction just before INSERT until all connections are occupied.
+// HTTP concurrency alone can let the first send commit before the last starts.
+async function sendWithFullPool(start: (index: number) => ReturnType<typeof send>) {
+  let arrived = 0;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let active = true;
+  env.prisma.$use(async (params, next) => {
+    if (
+      active &&
+      params.runInTransaction &&
+      params.model === 'Message' &&
+      params.action === 'create'
+    ) {
+      if (++arrived === 5) release();
+      await ready;
+    }
+    return next(params);
+  });
+  // Unblock on a missing request, but freeze the count so the assertion fails.
+  const timeout = setTimeout(() => {
+    active = false;
+    release();
+  }, 3000);
+  try {
+    const results = await Promise.all(Array.from({ length: 5 }, (_, i) => start(i)));
+    expect(arrived).toBe(5);
+    return results;
+  } finally {
+    active = false;
+    clearTimeout(timeout);
+    release();
+  }
+}
+
 describe('Idempotent send', () => {
   it('5 concurrent sends with same key → 1 DB row, 4 replayed', async () => {
     const key = randomUUID();
-    const results = await Promise.all(Array.from({ length: 5 }, () => send('hello once', key)));
+    const results = await sendWithFullPool(() => send('hello once', key));
     const statuses = results.map((r) => r.status);
-    // One 201 + four 200 replays (or, under rare ordering, any mix totalling 5
-    // responses whose bodies point at a single messageId).
+    expect(statuses.sort()).toEqual([200, 200, 200, 200, 201]);
     const messageIds = new Set(results.map((r) => r.body.message.id));
     expect(messageIds.size).toBe(1);
-    const successful = statuses.filter((s) => s === 201).length;
-    const replayed = statuses.filter((s) => s === 200).length;
-    expect(successful).toBeGreaterThanOrEqual(1);
-    expect(successful + replayed).toBe(5);
     // Exactly 1 row in DB
     const rows = await env.prisma.message.findMany({
       where: { channelId: stack.channelId, idempotencyKey: key },
     });
     expect(rows).toHaveLength(1);
-    // Replay header set on at least one non-201 response
-    const replayHeaders = results.map((r) => r.headers['idempotency-replayed']);
-    expect(replayHeaders.filter((h) => h === 'true').length).toBeGreaterThanOrEqual(replayed);
+    expect(messageIds.has(rows[0]!.id)).toBe(true);
+    for (const result of results.filter((r) => r.status === 200)) {
+      expect(result.headers['idempotency-replayed']).toBe('true');
+    }
+    const subscriptions = await env.prisma.threadSubscription.count({
+      where: { threadParentId: rows[0]!.id, userId: stack.member.userId },
+    });
+    expect(subscriptions).toBe(1);
+  });
+
+  it('auto-follows every concurrent unkeyed send with a full pool', async () => {
+    const results = await sendWithFullPool((i) => send(`bulk ${i}`, null));
+    expect(results.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+    const ids = results.map((r) => r.body.message.id as string);
+    expect(new Set(ids).size).toBe(5);
+    const subscriptions = await env.prisma.threadSubscription.count({
+      where: { threadParentId: { in: ids }, userId: stack.member.userId },
+    });
+    expect(subscriptions).toBe(5);
   });
 
   it('same key, DIFFERENT content → 409 IDEMPOTENCY_KEY_REUSE_CONFLICT', async () => {

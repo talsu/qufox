@@ -1,14 +1,35 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { apiSendMessage, API, ORIGIN, PW } from '../mobile/_helpers';
 
+// CI uses the API origin directly; local Vite proxies the same paths under /api.
+async function waitForApi(page: Page, method: 'GET' | 'POST', path: RegExp) {
+  const response = await page.waitForResponse(
+    (r) => r.request().method() === method && path.test(new URL(r.url()).pathname),
+  );
+  expect(response.ok(), `${method} ${response.url()} returned ${response.status()}`).toBe(true);
+}
+
+// The desktop shell mounts BottomBar after the workspace query, not at auth success.
+async function enterHome(page: Page, submit: () => Promise<void>) {
+  await Promise.all([waitForApi(page, 'GET', /\/workspaces$/), submit()]);
+}
+
+export async function goToChannel(page: Page, slug: string, channel: string) {
+  await Promise.all([
+    waitForApi(page, 'GET', /\/channels\/[^/]+\/messages$/),
+    page.goto(`/w/${slug}/${channel}`),
+  ]);
+  await expect(page).toHaveURL(`/w/${slug}/${channel}`);
+  await expect(page.getByTestId('msg-input')).toBeVisible();
+}
+
 export async function openChannel(page: Page, email: string, slug: string, channel = 'general') {
   await page.goto('/login');
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(PW);
-  await page.getByTestId('login-submit').click();
+  await enterHome(page, () => page.getByTestId('login-submit').click());
   await expect(page.getByTestId('home-username')).toBeVisible();
-  await page.goto(`/w/${slug}/${channel}`);
-  await expect(page.getByTestId('msg-input')).toBeVisible();
+  await goToChannel(page, slug, channel);
 }
 
 export async function signupUI(page: Page, email: string, username: string) {
@@ -24,7 +45,7 @@ export async function signupUI(page: Page, email: string, username: string) {
     data: { email },
   });
   expect(response.ok()).toBe(true);
-  await verified.click();
+  await enterHome(page, () => verified.click());
   await expect(page.getByTestId('home-username')).toHaveText(username);
 }
 
@@ -32,7 +53,12 @@ export async function acceptInvite(page: Page, code: string, slug: string) {
   await page.goto(`/invite/${code}`);
   await page.getByTestId('invite-accept').click();
   await expect(page).toHaveURL(`/w/${slug}`);
-  await page.getByTestId('channel-general').click();
+  // Finish general's history before navigating away so it cannot satisfy the
+  // next channel's history wait.
+  await Promise.all([
+    waitForApi(page, 'GET', /\/channels\/[^/]+\/messages$/),
+    page.getByTestId('channel-general').click(),
+  ]);
   await expect(page).toHaveURL(`/w/${slug}/general`);
   await expect(page.getByTestId('msg-input')).toBeVisible();
 }
@@ -47,8 +73,8 @@ export async function sendMessage(page: Page, content: string) {
   return (await row.getAttribute('data-testid'))!.slice('msg-content-'.length);
 }
 
-// The isolated E2E stack allows 1000 messages per user/channel. Limit
-// concurrency, not the number of fixtures, even for the virtualization test.
+// Same-channel bursts hit the CI transaction deadline across workers. Keep
+// one write in flight per fixture, including all 1000 virtualization messages.
 export async function seedMessages(
   request: APIRequestContext,
   token: string,
@@ -57,18 +83,13 @@ export async function seedMessages(
   count: number,
   prefix = 'm',
 ) {
-  const batch = 5;
-  for (let i = 0; i < count; i += batch) {
-    await Promise.all(
-      Array.from({ length: Math.min(batch, count - i) }, (_, offset) =>
-        apiSendMessage(
-          request,
-          token,
-          workspaceId,
-          channelId,
-          `${prefix} #${String(i + offset).padStart(4, '0')}`,
-        ),
-      ),
+  for (let i = 0; i < count; i++) {
+    await apiSendMessage(
+      request,
+      token,
+      workspaceId,
+      channelId,
+      `${prefix} #${String(i).padStart(4, '0')}`,
     );
   }
 }
@@ -95,7 +116,10 @@ export async function createMessageChannel(
   await page.goto('/w/new');
   await page.getByTestId('ws-name').fill(name);
   await page.getByTestId('ws-slug').fill(slug);
-  await page.getByTestId('ws-create-submit').click();
+  await Promise.all([
+    waitForApi(page, 'POST', /\/workspaces$/),
+    page.getByTestId('ws-create-submit').click(),
+  ]);
   await expect(page).toHaveURL(`/w/${slug}`);
 
   const login = await request.post(`${API}/auth/login`, {
@@ -116,6 +140,6 @@ export async function createMessageChannel(
   });
   expect(created.ok()).toBe(true);
   const { id: channelId } = (await created.json()) as { id: string };
-  await page.goto(`/w/${slug}/${channel}`);
+  await goToChannel(page, slug, channel);
   return { token, workspaceId: workspace.id, channelId };
 }

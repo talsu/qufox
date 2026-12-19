@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { openChannel } from './_desktop';
 import {
   API,
   ORIGIN,
-  PW,
   bootstrapWorkspace,
   inviteAndJoin,
   apiSendMessage,
@@ -56,13 +56,7 @@ test('desktop message row: quick-react toolbar + reaction tooltip + emoji search
   // 채널 자동진입을 하지 않으므로(URL 유지 + '채널을 선택하세요') 채널로 직접 이동한다.
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
-  await page.goto(`${ORIGIN}/login`);
-  await page.getByTestId('login-email').fill(aEmail);
-  await page.getByTestId('login-password').fill(PW);
-  await page.getByTestId('login-submit').click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
-  await page.goto(`${ORIGIN}/w/${slug}/general`);
-  await expect(page).toHaveURL(new RegExp(`/w/${slug}/general`));
+  await openChannel(page, aEmail, slug);
 
   const row = page.getByTestId(`msg-${msgId}`);
   await expect(row).toBeVisible();

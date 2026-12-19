@@ -1,4 +1,4 @@
-import { signupUI, acceptInvite } from './_desktop';
+import { signupUI, acceptInvite, goToChannel, sendMessage } from './_desktop';
 import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
@@ -43,12 +43,10 @@ test('send + see message in the same browser; second browser needs reload (task-
   const pageA = await ctxA.newPage();
   await signupUI(pageA, `ms-a-${stamp}@qufox.dev`, `msa${stamp}`);
   await acceptInvite(pageA, code, slug);
-  await pageA.goto(`/w/${slug}/${channelName}`);
+  await goToChannel(pageA, slug, channelName);
 
   // Browser A sends a message
-  await pageA.getByTestId('msg-input').fill('hello from A');
-  await pageA.getByTestId('msg-input').press('Enter');
-  await expect(pageA.getByText('hello from A')).toBeVisible();
+  const messageId = await sendMessage(pageA, 'hello from A');
 
   // Browser B (different user) — without the realtime fan-out from task-005,
   // a plain load should see the message via the history GET.
@@ -56,8 +54,10 @@ test('send + see message in the same browser; second browser needs reload (task-
   const pageB = await ctxB.newPage();
   await signupUI(pageB, `ms-b-${stamp}@qufox.dev`, `msb${stamp}`);
   await acceptInvite(pageB, code, slug);
-  await pageB.goto(`/w/${slug}/${channelName}`);
-  await expect(pageB.getByText('hello from A')).toBeVisible();
+  await goToChannel(pageB, slug, channelName);
+  const received = pageB.getByTestId(`msg-content-${messageId}`);
+  await expect(received).toBeVisible();
+  await expect(received).toHaveText('hello from A');
 
   await ctxA.close();
   await ctxB.close();

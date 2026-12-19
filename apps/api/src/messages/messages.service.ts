@@ -2078,7 +2078,7 @@ export class MessagesService {
             .subscribe({
               userId: args.authorId,
               threadParentId: threadRootId,
-              tx: tx as Parameters<ThreadSubscriptionsService['subscribe']>[0]['tx'],
+              tx,
             })
             .catch(() => undefined); // root 작성자가 자기 메시지에 follower 추가 실패는 비-치명
         }
@@ -2294,7 +2294,7 @@ export class MessagesService {
               .subscribe({
                 userId: uid,
                 threadParentId: threadRootId,
-                tx: tx as Parameters<ThreadSubscriptionsService['subscribe']>[0]['tx'],
+                tx,
               })
               .catch(() => undefined); // 멘션 자동 구독 실패는 비-치명(답글 INSERT 유지).
           }

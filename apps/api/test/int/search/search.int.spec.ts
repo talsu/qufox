@@ -42,15 +42,12 @@ async function seed(): Promise<{
   memberUserId: string;
   ownerUsername: string;
 }> {
-  // S29 baseline fix: vi.setSystemTime 가 Date.now() 를 고정하므로 prefix 에
-  // stamp 를 붙이면 helper 가 더하는 stamp 와 합쳐져 username max(32) 를
-  // 넘긴다(signup 400). prefix 는 짧게 두고 uniqueness 는 helper 의 stamp+rand
-  // 에 맡긴다. 또한 workspace slug 도 frozen Date.now() 면 seed() 마다 동일해
-  // 2번째 호출부터 slug 충돌이 났다 — 모노톤 카운터로 고유화한다.
+  // The test clock is frozen. Use the seed sequence for accounts as well as
+  // workspaces so a repeated random suffix cannot collide with a previous seed.
   const uniq = (seedCounter += 1);
-  const owner = await signupAsUser(env.baseUrl, 'so');
-  const member = await signupAsUser(env.baseUrl, 'sm');
-  const outsider = await signupAsUser(env.baseUrl, 'sx');
+  const owner = await signupAsUser(env.baseUrl, `so${uniq}x`);
+  const member = await signupAsUser(env.baseUrl, `sm${uniq}x`);
+  const outsider = await signupAsUser(env.baseUrl, `sx${uniq}x`);
 
   const wsRes = await request(env.baseUrl)
     .post('/workspaces')

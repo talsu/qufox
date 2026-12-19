@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, ThreadNotificationLevel, type PrismaClient } from '@prisma/client';
+import { Prisma, ThreadNotificationLevel } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.module';
 import { DomainError } from '../common/errors/domain-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
@@ -54,7 +54,7 @@ export class ThreadSubscriptionsService {
      * S34 fix-forward (#1): ON CONFLICT raw INSERT 를 위해 `$executeRaw` 도
      * 포함시킵니다(tx 클라이언트의 raw 메서드는 PrismaClient 와 동형).
      */
-    tx?: Pick<PrismaClient, 'message' | 'threadSubscription' | '$executeRaw'>;
+    tx?: Prisma.TransactionClient;
   }): Promise<{ subscribed: true; createdAt: Date }> {
     const client = args.tx ?? this.prisma;
     // root 인지 검증 + channel meta 확보. tx 주입 시 같은 commit 의 방금 INSERT 한
@@ -92,6 +92,7 @@ export class ThreadSubscriptionsService {
           isPrivate: msg.channel.isPrivate,
         },
         args.userId,
+        args.tx,
       );
     } catch {
       throw new DomainError(ErrorCode.MESSAGE_NOT_FOUND, 'thread root not found');
