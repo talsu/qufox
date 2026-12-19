@@ -24,6 +24,7 @@ export interface FriendRow {
 }
 
 const FRIEND_CAP = 1000;
+const MAX_SERIALIZATION_RETRIES = 3;
 
 /**
  * task-032-B: Friendship CRUD. Directed row (requester→addressee) but
@@ -62,8 +63,12 @@ export class FriendsService {
    * 가입자는 정책 미설정 = 누구나 허용). 차단(BLOCKED)·자기자신·중복은 호출부의 기존
    * 분기가 이미 처리하므로 본 게이트는 신규 PENDING 생성 직전 단계에서만 평가한다.
    */
-  private async assertFriendRequestAllowed(meId: string, targetId: string): Promise<void> {
-    const settings = await this.prisma.userSettings.findUnique({
+  private async assertFriendRequestAllowed(
+    tx: Prisma.TransactionClient,
+    meId: string,
+    targetId: string,
+  ): Promise<void> {
+    const settings = await tx.userSettings.findUnique({
       where: { userId: targetId },
       select: { allowFriendRequests: true },
     });
@@ -73,7 +78,7 @@ export class FriendsService {
       throw new DomainError(ErrorCode.FRIEND_REQUEST_BLOCKED, 'friend requests are not accepted');
     }
     // MUTUAL_WORKSPACE: 공통 워크스페이스 멤버 교집합이 있어야 허용한다.
-    const sharedWorkspace = await this.prisma.workspaceMember.findFirst({
+    const sharedWorkspace = await tx.workspaceMember.findFirst({
       where: {
         userId: meId,
         workspace: {
@@ -134,15 +139,12 @@ export class FriendsService {
     // S77a (FR-PS-13): 신규 PENDING 생성 직전에 대상의 친구 요청 수신 정책을 강제한다.
     // 상대가 이미 나에게 보낸 요청의 auto-accept(위 분기)는 상호 의사이므로 게이트하지
     // 않고, 진짜 신규 발신만 게이트한다(NOBODY 거부 / MUTUAL_WORKSPACE 공통 ws 만).
-    await this.assertFriendRequestAllowed(meId, target.id);
-    // task-037-C (closes 032-follow-cap-atomicity): count + create
-    // inside a single Serializable transaction so concurrent requests
-    // can't both pass the check and exceed the cap by one. Postgres
-    // upgrades the snapshot on first read, so a second tx that tries
-    // to read past this point will serialise behind the first.
-    try {
-      return await this.prisma.$transaction(
+    // PostgreSQL may abort a Serializable transaction instead of waiting. Retry
+    // authorization, cap check, insert and outbox write against a fresh snapshot.
+    const createRequest = () =>
+      this.prisma.$transaction(
         async (tx) => {
+          await this.assertFriendRequestAllowed(tx, meId, target.id);
           const acceptedCount = await tx.friendship.count({
             where: {
               status: 'ACCEPTED',
@@ -170,13 +172,20 @@ export class FriendsService {
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-        // Lost race — re-read and return current state.
-        const row = await this.findRow(meId, target.id);
-        if (row) return row;
+
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await createRequest();
+      } catch (e) {
+        if (!(e instanceof Prisma.PrismaClientKnownRequestError)) throw e;
+        if (e.code === 'P2034' && attempt < MAX_SERIALIZATION_RETRIES) continue;
+        if (e.code === 'P2002') {
+          // Lost race — re-read and return current state.
+          const row = await this.findRow(meId, target.id);
+          if (row) return row;
+        }
+        throw e;
       }
-      throw e;
     }
   }
 
