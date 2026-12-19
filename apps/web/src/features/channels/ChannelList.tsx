@@ -1018,11 +1018,10 @@ export function ChannelList({
           type="button"
           onClick={() => setCreatingSection(true)}
           data-testid="sidebar-section-create"
-          aria-label="새 개인 섹션 추가"
           className="qf-category flex w-full items-center pr-[var(--s-2)] text-left"
         >
           <Icon name="plus" size="sm" aria-hidden className="qf-icon--muted shrink-0" />
-          <span className="truncate pl-[var(--s-1)]">새 섹션</span>
+          <span className="truncate pl-[var(--s-1)]">새 개인 섹션 추가</span>
         </button>
       )}
       <DndContext

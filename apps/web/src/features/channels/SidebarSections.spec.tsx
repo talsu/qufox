@@ -145,6 +145,8 @@ describe('SidebarSections — 렌더 + sortMode', () => {
     renderList({ sections: [] });
     await screen.findByTestId('channel-sidebar');
     expect(screen.queryByTestId('sidebar-sections')).toBeNull();
+    const create = screen.getByRole('button', { name: '새 개인 섹션 추가' });
+    expect(create.textContent).toBe('새 개인 섹션 추가');
   });
 
   it('MANUAL 섹션은 서버 channelIds 순서를 그대로 표시', async () => {

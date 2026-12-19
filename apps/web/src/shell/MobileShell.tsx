@@ -361,7 +361,7 @@ export function MobileShell(): JSX.Element {
                 type="button"
                 data-testid="mobile-topbar-members"
                 className="qf-m-topbar__action"
-                aria-label={`멤버 보기 (${memberCount}명)`}
+                aria-label={`멤버 보기: ${memberCount} 명`}
                 aria-expanded={panel === 'right'}
                 onClick={() => setPanel(panel === 'right' ? 'center' : 'right')}
               >

@@ -115,11 +115,10 @@ test('co-member sees the DnD status via presence:update subscription within 2s (
 
   const column = peerPage.getByTestId('member-column');
   const toggle = peerPage.getByTestId('topbar-members-toggle');
-  if (!subscribed && (await column.isVisible())) {
-    await toggle.click();
-    await expect(column).toBeHidden();
-  }
-  if (!(await column.isVisible())) await toggle.click();
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-pressed')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(column).toBeVisible();
   const ownerMemberRow = column.locator('[data-presence]').filter({
     has: peerPage.getByTestId(`member-${ownerUsername}`),
   });

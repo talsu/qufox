@@ -11,7 +11,7 @@ test('desktop /discover lists PUBLIC workspaces + category chips filter', async 
   browser,
   request,
 }) => {
-  const stamp = Date.now();
+  const stamp = `${Date.now().toString(36)}x${test.info().workerIndex}`;
   const owner = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dd-o-${stamp}@qufox.dev`, username: `ddo${stamp}`, password: PW },
@@ -24,11 +24,11 @@ test('desktop /discover lists PUBLIC workspaces + category chips filter', async 
   const viewerToken = ((await viewer.json()) as { accessToken: string }).accessToken;
   void viewerToken;
 
-  const slug = `pub-${stamp.toString(36)}`;
-  await request.post(`${API}/workspaces`, {
+  const slug = `pub-${stamp}`;
+  const created = await request.post(`${API}/workspaces`, {
     headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
     data: {
-      name: 'Desktop Pub',
+      name: `Desktop ${slug}`,
       slug,
       visibility: 'PUBLIC',
       category: 'PROGRAMMING',
@@ -36,6 +36,7 @@ test('desktop /discover lists PUBLIC workspaces + category chips filter', async 
     },
   });
 
+  expect(created.status()).toBe(201);
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
   await page.goto('/login');
@@ -46,6 +47,8 @@ test('desktop /discover lists PUBLIC workspaces + category chips filter', async 
   await page.goto('/discover');
 
   await expect(page.getByTestId('discover-page')).toBeVisible();
+  await expect(page.locator('[data-testid^="discover-card-"]').first()).toBeVisible();
+  await page.getByTestId('discover-search').fill(slug);
   await expect(page.getByTestId(`discover-card-${slug}`)).toBeVisible();
 
   await page.getByTestId('discover-cat-PROGRAMMING').click();

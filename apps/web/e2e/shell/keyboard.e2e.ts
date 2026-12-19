@@ -48,8 +48,8 @@ test('Ctrl+K quick switcher + Ctrl+Shift+K palette + Alt+ArrowDown cycles channe
   await page.getByTestId('channel-aa').click();
   await expect(page).toHaveURL(new RegExp(`/w/${slug}/aa`));
 
-  // Close any composer focus first (keyboard shortcuts skip when focused on input).
-  await page.keyboard.press('Escape');
+  // Wait for the channel body, not only the URL, before moving focus from the composer.
+  await expect(page.getByTestId('msg-column-aa')).toBeVisible();
   await page.getByRole('link', { name: '# aa 채널 열기' }).press('Alt+ArrowDown');
   await expect(page).toHaveURL(new RegExp(`/w/${slug}/bb`));
 });

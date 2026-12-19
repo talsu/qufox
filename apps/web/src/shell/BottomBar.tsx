@@ -54,12 +54,12 @@ export function BottomBar(): JSX.Element {
             type="button"
             data-testid="presence-status-trigger"
             data-presence={status}
-            aria-label={`내 상태: ${statusLine} (변경하기)`}
             disabled={pending}
             className="flex items-center gap-2 rounded-[var(--r-sm)] px-[var(--s-2)] py-[var(--s-1)] hover:bg-bg-hover focus-visible:bg-bg-hover"
           >
             <Avatar name={user?.username ?? '??'} size="sm" status={status} />
             <div className="leading-tight text-left">
+              <span className="sr-only">내 상태: </span>
               <div
                 data-testid="home-username"
                 className="text-[length:var(--fs-13)] font-semibold text-text-strong"
@@ -73,6 +73,7 @@ export function BottomBar(): JSX.Element {
                 {/* 072-N2: 프레즌스 라벨 + (있으면) 커스텀 상태를 함께 노출. */}
                 {statusLine}
               </div>
+              <span className="sr-only"> (변경하기)</span>
             </div>
           </button>
         </DropdownTrigger>
