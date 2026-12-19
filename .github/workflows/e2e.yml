@@ -8,19 +8,14 @@ on:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # task-019-B (017-follow-2): run the full e2e suite twice per
-    # commit — once with the beta invite gate OFF (open signup, the
-    # current dev NAS shape) and once with it ON (production mode).
-    # Both legs share the same compose stack; only BETA_INVITE_REQUIRED
-    # flips, and the beta-invite-required.e2e.ts spec branches on it.
-    strategy:
-      fail-fast: false
-      matrix:
-        betaGate: [false, true]
+    timeout-minutes: 65
+    # Keep the same database and web server throughout both phases.
     env:
       COMPOSE_FILE: docker-compose.test.yml
-      BETA_INVITE_REQUIRED: ${{ matrix.betaGate }}
+      BETA_INVITE_REQUIRED: 'false'
+      PLAYWRIGHT_BASE_URL: http://localhost:45173
+      VITE_API_URL: http://localhost:43001
+      PLAYWRIGHT_HTML_OPEN: never
     steps:
       - uses: actions/checkout@v4
 
@@ -47,23 +42,34 @@ jobs:
       # 리뷰 H1: `up -d` 전체 기동은 빈 DB 에서 test-api healthcheck 실패로 비0 종료해
       # migrate 에 도달하지 못한다 — 데이터 서비스 → migrate → 앱 기동 순서 강제.
       - name: Build images
-        run: docker compose -f ${COMPOSE_FILE} build
+        run: docker compose build
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.12'
+          cache: false
+
+      - name: Build pinned MinIO test images locally
+        run: bash .github/workflows/build-test-storage.sh
 
       - name: Start data services
-        run: docker compose -f ${COMPOSE_FILE} up -d test-postgres test-redis test-minio test-minio-init
+        run: docker compose up -d --wait test-postgres test-redis test-minio
+
+      - name: Initialize attachment bucket
+        run: docker compose run --rm --no-deps test-minio-init
 
       - name: Run migrations (one-shot)
         run: |
-          docker compose -f ${COMPOSE_FILE} run --rm --entrypoint prisma \
+          docker compose run --rm --entrypoint prisma \
             test-api migrate deploy --schema=prisma/schema.prisma
 
       - name: Start app services
-        run: docker compose -f ${COMPOSE_FILE} up -d
+        run: docker compose up -d test-api test-web
 
       - name: Wait for /readyz
         run: |
           set -e
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:43001/readyz || echo 000)
             if [ "$code" = "200" ]; then
               echo "api /readyz is 200"
@@ -72,7 +78,7 @@ jobs:
             sleep 1
           done
           echo "api /readyz never returned 200"
-          docker compose -f ${COMPOSE_FILE} logs --tail 200
+          docker compose logs --tail 200
           exit 1
 
       - name: Install Playwright browsers
@@ -86,22 +92,50 @@ jobs:
       # doesn't exist" 로 전부 fail (task-049 UNDERSTAND 진단으로 확정).
       # CI 는 단일 chromium project 로만 검증하고, prod / local-dist 는
       # baseline reseed 전용 (명시적 `--project=prod` 등) 으로 사용한다.
-      - name: Run Playwright
+      - name: Open Chromium
         working-directory: apps/web
         env:
-          PLAYWRIGHT_BASE_URL: http://localhost:45173
-          VITE_API_URL: http://localhost:43001
-        run: pnpm exec playwright test --project=chromium
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/open.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/open
+        run: |
+          pnpm exec playwright test --project=chromium --grep-invert 'auth/beta-invite-required\.e2e\.ts' \
+            --reporter=list,html,json --output=test-results/open
+          jq -e '.stats.skipped == 0 and .stats.expected > 0' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+
+      - name: Seed beta invite
+        working-directory: apps/web
+        run: |
+          code=$(node e2e/auth/seed-beta.mjs)
+          [[ -n "$code" && "$code" != *$'\n'* && "$code" != *$'\r'* ]] || exit 1
+          echo "::add-mask::$code"
+          echo "E2E_SEED_INVITE_CODE=$code" >> "$GITHUB_ENV"
+
+      - name: Enable closed beta
+        env:
+          BETA_INVITE_REQUIRED: 'true'
+        run: docker compose up -d --no-deps --force-recreate --wait test-api
+
+      - name: Closed Chromium
+        working-directory: apps/web
+        env:
+          BETA_INVITE_REQUIRED: 'true'
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/closed.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/closed
+        run: |
+          : "${E2E_SEED_INVITE_CODE:?missing seeded invite}"
+          pnpm exec playwright test --project=chromium 'auth/beta-invite-required\.e2e\.ts$' \
+            --reporter=list,html,json --output=test-results/closed
+          jq -e '.stats.skipped == 0 and .stats.expected >= 2' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
 
       - name: Stack logs on failure
         if: failure()
-        run: docker compose -f ${COMPOSE_FILE} logs --tail 500
+        run: docker compose logs --tail 500
 
       - name: Upload Playwright artefacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ github.run_id }}
+          name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore
           retention-days: 7
           path: |
@@ -110,4 +144,4 @@ jobs:
 
       - name: Shutdown
         if: always()
-        run: docker compose -f ${COMPOSE_FILE} down -v
+        run: docker compose down -v

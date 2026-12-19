@@ -26,12 +26,15 @@ jobs:
         with:
           fetch-depth: 0
       - name: Require [ds-ok] tag in commit message
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          base_ref="${{ github.base_ref }}"
+          base_ref="$BASE_REF"
           git fetch origin "$base_ref"
           range="origin/${base_ref}..HEAD"
-          if git log "$range" --pretty=%B -- apps/web/public/design-system/ | grep -q '\[ds-ok\]'; then
+          messages=$(git log "$range" --pretty=%B -- apps/web/public/design-system/)
+          if grep -Fq '[ds-ok]' <<< "$messages"; then
             echo "DS tag present — change approved."
             exit 0
           fi

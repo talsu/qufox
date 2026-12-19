@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Deploy gate regression tests
+        run: /usr/bin/python3 -B scripts/ci/test_deploy_gate.py
       - uses: pnpm/action-setup@v4
         with:
           version: 10.33.0
@@ -30,4 +32,4 @@ jobs:
           pnpm --filter @qufox/web build
           pnpm --filter @qufox/api build
       - name: pnpm audit (prod, high+)
-        run: pnpm audit --prod --audit-level=high || true
+        run: pnpm audit --prod --audit-level=high

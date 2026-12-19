@@ -52,7 +52,8 @@ jobs:
     # so no `services:` block is needed. Ryuk is disabled to match the
     # NAS pattern (see apps/api/test/int/*/helpers.ts).
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The serial Testcontainers suite exceeded 15 minutes on hosted runners.
+    timeout-minutes: 60
     env:
       TESTCONTAINERS_RYUK_DISABLED: 'true'
       TURBO_TELEMETRY_DISABLED: '1'
@@ -82,4 +83,4 @@ jobs:
       - run: pnpm --filter @qufox/api exec prisma generate
 
       - name: Run integration tests
-        run: pnpm test:int
+        run: pnpm test:int --log-order=stream
