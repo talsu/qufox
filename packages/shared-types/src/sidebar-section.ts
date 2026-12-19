@@ -41,7 +41,7 @@ export type UpdateSidebarSectionRequest = z.infer<typeof UpdateSidebarSectionReq
 // ── 채널 할당/해제 ───────────────────────────────────────────────────────────
 
 export const AssignSidebarChannelRequestSchema = z.object({
-  channelId: z.string().uuid(),
+  channelId: z.guid(),
 });
 export type AssignSidebarChannelRequest = z.infer<typeof AssignSidebarChannelRequestSchema>;
 
@@ -52,8 +52,8 @@ export type AssignSidebarChannelRequest = z.infer<typeof AssignSidebarChannelReq
 // 다른 섹션 id 다.
 export const MoveSidebarSectionRequestSchema = z
   .object({
-    beforeId: z.string().uuid().optional(),
-    afterId: z.string().uuid().optional(),
+    beforeId: z.guid().optional(),
+    afterId: z.guid().optional(),
   })
   .refine((x) => !(x.beforeId && x.afterId), {
     message: 'beforeId and afterId are mutually exclusive',
@@ -65,9 +65,9 @@ export type MoveSidebarSectionRequest = z.infer<typeof MoveSidebarSectionRequest
 // id 다(상호 배타·둘 다 없으면 목표 섹션 말단).
 export const MoveSidebarChannelRequestSchema = z
   .object({
-    sectionId: z.string().uuid().optional(),
-    beforeId: z.string().uuid().optional(),
-    afterId: z.string().uuid().optional(),
+    sectionId: z.guid().optional(),
+    beforeId: z.guid().optional(),
+    afterId: z.guid().optional(),
   })
   .refine((x) => !(x.beforeId && x.afterId), {
     message: 'beforeId and afterId are mutually exclusive',
@@ -80,13 +80,13 @@ export type MoveSidebarChannelRequest = z.infer<typeof MoveSidebarChannelRequest
 // (Decimal 직렬화). channelIds 는 섹션 내 채널 순서(MANUAL position asc — ALPHABETICAL
 // 정렬은 클라가 채널명으로 표시 시점에 적용).
 export const SidebarSectionSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
   name: SidebarSectionNameSchema,
   emoji: z.string().nullable(),
   sortMode: SidebarSectionSortModeSchema,
   position: z.string(),
-  channelIds: z.array(z.string().uuid()),
+  channelIds: z.array(z.guid()),
   createdAt: z.string().datetime(),
 });
 export type SidebarSection = z.infer<typeof SidebarSectionSchema>;

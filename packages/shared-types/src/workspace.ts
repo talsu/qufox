@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AbsoluteUrlSchema } from './absolute-url';
 
 // S61 (D12 / FR-RM01): 시스템 역할 계층을 3단계 → 5단계로 확장합니다
 // (OWNER > ADMIN > MODERATOR > MEMBER > GUEST). MODERATOR/GUEST 는 Prisma
@@ -153,7 +154,7 @@ export const CreateWorkspaceRequestSchema = z
     name: z.string().min(1).max(64),
     slug: SlugSchema,
     description: z.string().max(500).optional(),
-    iconUrl: z.string().url().max(512).optional(),
+    iconUrl: AbsoluteUrlSchema.max(512).optional(),
     visibility: WorkspaceVisibilitySchema.optional(),
     category: WorkspaceCategorySchema.optional(),
     // S65 (D13 / FR-W01): 가입 방식(미지정 시 서버 기본 PRIVATE). emailDomains 는
@@ -187,7 +188,7 @@ export const UpdateWorkspaceRequestSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   // 072 백로그 S-C 리뷰(LOW): iconUrl 은 PATCH 에서 제거했다. 아이콘 변경은 전용 엔드포인트
   // (POST /icon/presign · PUT /icon · DELETE /icon)가 단일 출처다. iconUrl 컬럼은 이제 MinIO
-  // storageKey 를 담는데(presign-on-read 변환), z.string().url() PATCH 는 외부 절대 URL 만
+  // storageKey 를 담는데(presign-on-read 변환), AbsoluteUrlSchema PATCH 는 외부 절대 URL 만
   // 받아 storageKey 모델과 충돌하고 finalize-설정 키를 덮으며 orphan 객체를 남겼다.
   visibility: WorkspaceVisibilitySchema.optional(),
   // 072 백로그 S-C (FR-W01): 가입 모드 편집(생성 모달엔 이미 있던 필드를 설정에도 노출).
@@ -203,19 +204,19 @@ export const UpdateWorkspaceRequestSchema = z.object({
 export type UpdateWorkspaceRequest = z.infer<typeof UpdateWorkspaceRequestSchema>;
 
 export const WorkspaceSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   slug: SlugSchema,
   description: z.string().nullable(),
   iconUrl: z.string().nullable(),
-  ownerId: z.string().uuid(),
+  ownerId: z.guid(),
   visibility: WorkspaceVisibilitySchema.default('PRIVATE'),
   category: WorkspaceCategorySchema.nullable(),
   // S65 (D13 / FR-W01·W19): 가입 방식·이메일 도메인 화이트리스트·기본 채널. forward-
   // compat 를 위해 optional/default 로 두어 기존 응답 소비자(없는 필드)도 안전하다.
   joinMode: WorkspaceJoinModeSchema.default('PRIVATE'),
   emailDomains: z.array(z.string()).default([]),
-  defaultChannelId: z.string().uuid().nullable().optional(),
+  defaultChannelId: z.guid().nullable().optional(),
   createdAt: z.string().datetime(),
   deletedAt: z.string().datetime().nullable(),
   deleteAt: z.string().datetime().nullable(),
@@ -225,7 +226,7 @@ export type Workspace = z.infer<typeof WorkspaceSchema>;
 // S65 (D13 / FR-W19): 기본 채널 변경 요청. OWNER 전용·대상은 공개 채널이어야 한다
 // (서버 검증). 별도 엔드포인트 PATCH /workspaces/:id/default-channel 의 바디.
 export const UpdateDefaultChannelRequestSchema = z.object({
-  defaultChannelId: z.string().uuid(),
+  defaultChannelId: z.guid(),
 });
 export type UpdateDefaultChannelRequest = z.infer<typeof UpdateDefaultChannelRequestSchema>;
 
@@ -249,7 +250,7 @@ export const DeleteWorkspaceResponseSchema = z.object({
 export type DeleteWorkspaceResponse = z.infer<typeof DeleteWorkspaceResponseSchema>;
 
 export const DiscoveryWorkspaceSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   slug: SlugSchema,
   description: z.string().nullable(),
@@ -277,12 +278,12 @@ export const WorkspaceWithMyRoleSchema = WorkspaceSchema.extend({
 export type WorkspaceWithMyRole = z.infer<typeof WorkspaceWithMyRoleSchema>;
 
 export const MemberSchema = z.object({
-  userId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  userId: z.guid(),
+  workspaceId: z.guid(),
   role: WorkspaceRoleSchema,
   joinedAt: z.string().datetime(),
   user: z.object({
-    id: z.string().uuid(),
+    id: z.guid(),
     username: z.string(),
     email: z.string().email(),
     customStatus: z.string().nullable().optional(),
@@ -480,11 +481,11 @@ export const MemberDirectoryRowSchema = MemberWithPresenceSchema.extend({
     email: z.string().email().nullable(),
   }),
   /** 이 멤버를 초대한 사용자 id(없으면 null — 공개 가입/레거시/비관리자 뷰어). */
-  invitedById: z.string().uuid().nullable(),
+  invitedById: z.guid().nullable(),
   /** 초대자 표시 정보(계정 삭제·공개 가입 시, 또는 비관리자 뷰어에겐 null). */
   invitedBy: z
     .object({
-      id: z.string().uuid(),
+      id: z.guid(),
       username: z.string(),
     })
     .nullable(),
@@ -516,7 +517,7 @@ export type UpdateMemberRoleRequest = z.infer<typeof UpdateMemberRoleRequestSche
 // argon2 PasswordService.verify 로 검증하며(저장된 passwordHash 는 argon2 —
 // bcrypt.compare 는 불일치), 불일치 시 401(AUTH_INVALID_CREDENTIALS).
 export const TransferOwnershipRequestSchema = z.object({
-  toUserId: z.string().uuid(),
+  toUserId: z.guid(),
   password: z.string().min(1),
 });
 export type TransferOwnershipRequest = z.infer<typeof TransferOwnershipRequestSchema>;
@@ -531,10 +532,10 @@ export const CreateInviteRequestSchema = z.object({
 export type CreateInviteRequest = z.infer<typeof CreateInviteRequestSchema>;
 
 export const InviteSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   code: z.string(),
-  workspaceId: z.string().uuid(),
-  createdById: z.string().uuid(),
+  workspaceId: z.guid(),
+  createdById: z.guid(),
   expiresAt: z.string().datetime().nullable(),
   maxUses: z.number().int().positive().nullable(),
   usedCount: z.number().int().nonnegative(),
@@ -542,7 +543,7 @@ export const InviteSchema = z.object({
   // S67 (D13 / FR-W02): 임시 멤버십 초대 여부.
   temporary: z.boolean().default(false),
   createdAt: z.string().datetime(),
-  url: z.string().url(),
+  url: AbsoluteUrlSchema,
   // S67 (D13 / FR-W17): 관리 목록 표시용 파생 필드. usesRemaining 는 무제한(maxUses
   // null)이면 null, 아니면 max(0, maxUses-usedCount). active 는 미취소 + 미만료 +
   // 미소진. 서버 list() 가 계산해 내려보낸다(FE 가 재계산하지 않게).
@@ -550,7 +551,7 @@ export const InviteSchema = z.object({
   active: z.boolean().optional(),
   // S67 (D13 / FR-W17): 생성자 표시(목록의 "생성자" 컬럼). best-effort 조인이며 없으면
   // 생략된다(FE 는 createdById 로 폴백).
-  createdBy: z.object({ id: z.string().uuid(), username: z.string() }).nullable().optional(),
+  createdBy: z.object({ id: z.guid(), username: z.string() }).nullable().optional(),
 });
 export type Invite = z.infer<typeof InviteSchema>;
 

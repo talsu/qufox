@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { DndScheduleSchema } from './presence';
 
-const UuidSchema = z.string().uuid();
+const UuidSchema = z.guid();
 
 /**
  * Task-019-D: notification preferences.

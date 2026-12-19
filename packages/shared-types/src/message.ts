@@ -12,7 +12,7 @@ export const MessageContentSchema = z.string().min(1).max(MESSAGE_MAX_LENGTH);
 // 과도기(expand-contract) ID: 라이브 데이터는 아직 uuid, mrkdwn 파서는
 // cuid2 토큰을 추출 → 둘 다 허용한다. S01 데이터 마이그레이션 완료 후
 // Cuid2Schema 단독으로 좁힌다(현재 좁히면 라이브 uuid 멘션이 깨짐).
-export const TransitionalIdSchema = z.string().uuid().or(Cuid2Schema);
+export const TransitionalIdSchema = z.guid().or(Cuid2Schema);
 
 export const MessageMentionsSchema = z.object({
   // ADR-1 / FR-RC22: 멘션 ID. 과도기엔 uuid|cuid2 둘 다 수용(위 NOTE).
@@ -58,13 +58,13 @@ export type MessageMentions = z.infer<typeof MessageMentionsSchema>;
 // NOTE(S03 review MAJOR #2): the cursor `id` is UUID-ONLY — NOT the
 // transitional uuid|cuid2 union. `Message.id` is `@db.Uuid`, the API read path
 // binds `$4::uuid` (a cuid2 cursor would throw a Postgres cast error), and
-// `around` is `z.string().uuid()`. Loosening to cuid2 here was premature and
+// `around` is `z.guid()`. Loosening to cuid2 here was premature and
 // inconsistent with the SQL/PK reality; if the S01 PK→cuid2 transition ever
 // lands, re-loosen this schema, the API decoder, AND the SQL cast together.
 export const CursorStringSchema = z.string().min(1).max(512);
 // Canonical FR-MSG-21 payload. `createdAt` is an ISO-8601 instant; `id` is a
 // uuid (matches the live `@db.Uuid` PK + the `$4::uuid` read-path cast).
-export const CursorIdSchema = z.string().uuid();
+export const CursorIdSchema = z.guid();
 export const CursorPayloadSchema = z.object({
   id: CursorIdSchema,
   createdAt: z.string().datetime(),
@@ -90,7 +90,7 @@ export const ReactionSummarySchema = z.object({
   // **커스텀 이모지가 삭제된** 반응 행은 customEmojiId 가 null 로 풀려 emoji
   // (`:name:`) 텍스트만 남는다 — UI 가 [삭제된 이모지] placeholder 로 표시한다.
   // 셋 다 optional/nullable 이라 구 클라이언트/구 API 응답과 forward-compat.
-  customEmojiId: z.string().uuid().nullable().optional(),
+  customEmojiId: z.guid().nullable().optional(),
   url: z.string().nullable().optional(),
   // 072-N0 (FR-RE04, audit 2026-06-13-desktop-uiux-audit.md): 반응 칩 hover
   // 툴팁("A, B 외 N명")용 미리보기 반응자. 이모지당 최대 5명(안정 정렬 — 최초
@@ -125,7 +125,7 @@ export const ThreadSummarySchema = z.object({
   // aggregateThreadSummaries 가 `latestReplyAt` → `lastRepliedAt` 으로 변환해
   // 직렬화한다(런타임 정합은 OK, 명칭만 다름 — 혼동 방지용 주석).
   lastRepliedAt: z.string().datetime().nullable(),
-  recentReplyUserIds: z.array(z.string().uuid()).max(5),
+  recentReplyUserIds: z.array(z.guid()).max(5),
   // S36 (FR-TH-04 / FR-TH-11 / FR-RS-12): per-viewer 스레드 읽지 않음 여부. reply bar
   // (qf-thread-chip)에 파란 unread dot 을 띄울지 결정한다. 채널 메시지 목록
   // read-path 가 viewer 의 ThreadReadState 와 배치 조인해 산정한다(N+1 없음 —
@@ -155,7 +155,7 @@ export const AttachmentStatusSchema = z.enum([
 export type AttachmentStatus = z.infer<typeof AttachmentStatusSchema>;
 
 export const AttachmentLiteSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   kind: z.enum(['IMAGE', 'VIDEO', 'FILE']),
   mime: z.string().min(1).max(255),
   sizeBytes: z.number().int().nonnegative(),
@@ -181,9 +181,9 @@ export const AttachmentLiteSchema = z.object({
 export type AttachmentLite = z.infer<typeof AttachmentLiteSchema>;
 
 export const MessageDtoSchema = z.object({
-  id: z.string().uuid(),
-  channelId: z.string().uuid(),
-  authorId: z.string().uuid(),
+  id: z.guid(),
+  channelId: z.guid(),
+  authorId: z.guid(),
   content: MessageContentSchema.nullable(),
   // S02 (ADR-2 / FR-RC02): rich content 송수신 코어. 기존 `content` 와
   // 병행하는 additive 필드 — 구 클라이언트는 무시하고 신규 렌더러는
@@ -225,7 +225,7 @@ export const MessageDtoSchema = z.object({
   reactions: z.array(ReactionSummarySchema).default([]),
   // task-014-B: null for replies (thread panel context) OR root messages
   // that haven't been replied to yet — the UI branches on presence+count.
-  parentMessageId: z.string().uuid().nullable().default(null),
+  parentMessageId: z.guid().nullable().default(null),
   thread: ThreadSummarySchema.nullable().default(null),
   // Inline attachments per message (IMAGE / VIDEO / FILE). Default `[]`
   // for older API builds and for messages that were sent without an
@@ -234,7 +234,7 @@ export const MessageDtoSchema = z.object({
   // task-044-iter2: pinned message marker. `null` when 미고정.
   // `pinnedBy` 는 OWNER/ADMIN 의 userId — author 와 다를 수 있다.
   pinnedAt: z.string().datetime().nullable().default(null),
-  pinnedBy: z.string().uuid().nullable().default(null),
+  pinnedBy: z.guid().nullable().default(null),
   // S05 (FR-MSG-06): 낙관적 잠금 버전. 편집 시 +1 됩니다. 클라이언트는
   // 편집창 오픈 시 이 값을 스냅샷해 PATCH 의 expectedVersion 으로 보내고,
   // 서버는 version 불일치 시 409 + 현재 DTO 를 반환합니다. default(0) 라
@@ -280,9 +280,9 @@ export const MESSAGE_PIN_CAP = 50;
 export const HARD_PIN_CAP = 55;
 
 export const PinMessageResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   pinnedAt: z.string().datetime(),
-  pinnedBy: z.string().uuid(),
+  pinnedBy: z.guid(),
 });
 export type PinMessageResponse = z.infer<typeof PinMessageResponseSchema>;
 
@@ -314,7 +314,7 @@ export type AddReactionRequest = z.infer<typeof AddReactionRequestSchema>;
 // reaction:updated WS payload 의 reactions 배열과 동일한 항목 형태입니다(콜론
 // wire 스키마는 events.ts 가 별도로 보유 — 모듈 순환을 피하려 여기에 독립 정의).
 export const ReactionUserLiteSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   username: z.string().nullable(),
 });
 export type ReactionUserLite = z.infer<typeof ReactionUserLiteSchema>;
@@ -326,7 +326,7 @@ export const ReactionDetailSchema = z.object({
   // S41 (FR-EM06 / FR-RC20): 커스텀 이모지 반응이면 CustomEmoji.id + presigned url.
   // 삭제된 커스텀 이모지 반응은 customEmojiId=null(emoji 슬러그만 남음).
   // optional/nullable → 구 응답과 forward-compat.
-  customEmojiId: z.string().uuid().nullable().optional(),
+  customEmojiId: z.guid().nullable().optional(),
   url: z.string().nullable().optional(),
 });
 export type ReactionDetail = z.infer<typeof ReactionDetailSchema>;
@@ -377,17 +377,17 @@ export const SendMessageRequestSchema = z.object({
   // The SAME value is sent in the `Idempotency-Key` header for server-side
   // dedupe; the client never mints a separate tempId (single-identifier
   // contract, D17). Optional so older clients / system callers still work.
-  nonce: z.string().uuid().optional(),
+  nonce: z.guid().optional(),
   // task-014-B: optional reply target. Server validates that the parent
   // exists, lives in the same channel, and is itself a root message
   // (single-level depth — parent.parentMessageId must be null).
-  parentMessageId: z.string().uuid().optional(),
+  parentMessageId: z.guid().optional(),
   // Previously-uploaded attachments to link to this message. Each id
   // must reference a finalized Attachment row for the same channel
   // that the uploader still owns; the server rejects mismatches.
   // Cap 10 per message matches the DS attachment grid's max visible
   // count — large galleries belong in a separate upload batch.
-  attachmentIds: z.array(z.string().uuid()).max(10).optional(),
+  attachmentIds: z.array(z.guid()).max(10).optional(),
   // S21 (FR-RS-16): composer 가 멘션 피커로 선택한 특수멘션 의도(@everyone /
   // @here / @channel). 서버는 user/channel 멘션을 본문 텍스트에서 권위적으로
   // 재추출하지만, 특수멘션은 본문에 sigil 이 없을 수도 있어(피커 선택만) 클라
@@ -461,7 +461,7 @@ export const ListMessagesQuerySchema = z
   .object({
     before: CursorStringSchema.optional(),
     after: CursorStringSchema.optional(),
-    around: z.string().uuid().optional(),
+    around: z.guid().optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     includeDeleted: z
       .union([z.boolean(), z.enum(['true', 'false'])])
@@ -521,7 +521,7 @@ export type ListThreadRepliesQuery = z.infer<typeof ListThreadRepliesQuerySchema
 // S36 (FR-TH-18): viewer 의 스레드 읽음 커서. lastReadMessageId 가 있으면
 // 프론트가 그 다음 첫 읽지 않음 답글로 초기 스크롤, null 이면 최하단으로 스크롤한다.
 export const ThreadReadStateDtoSchema = z.object({
-  lastReadMessageId: z.string().uuid().nullable(),
+  lastReadMessageId: z.guid().nullable(),
 });
 export type ThreadReadStateDto = z.infer<typeof ThreadReadStateDtoSchema>;
 
@@ -572,22 +572,22 @@ export const SetThreadLockRequestSchema = z.object({
 export type SetThreadLockRequest = z.infer<typeof SetThreadLockRequestSchema>;
 
 export const SetThreadLockResponseSchema = z.object({
-  parentMessageId: z.string().uuid(),
+  parentMessageId: z.guid(),
   locked: z.boolean(),
 });
 export type SetThreadLockResponse = z.infer<typeof SetThreadLockResponseSchema>;
 
 // FR-TH-09: GET /users/me/threads — 내 구독 스레드 목록(Threads 탭) 항목.
 export const ThreadListItemSchema = z.object({
-  parentMessageId: z.string().uuid(),
-  channelId: z.string().uuid(),
+  parentMessageId: z.guid(),
+  channelId: z.guid(),
   channelName: z.string(),
   // 루트 메시지 평문 excerpt(서버에서 80자 cap).
   excerpt: z.string(),
   // 마지막 답글 시각(ISO). 답글 0개면 null.
   latestReplyAt: z.string().datetime().nullable(),
   // 마지막 답글 작성자 userId. 답글 0개면 null.
-  lastReplierId: z.string().uuid().nullable(),
+  lastReplierId: z.guid().nullable(),
   // 옵션 B 계산값(denormalized 컬럼 없음). 읽지 않음 답글 수.
   unreadCount: z.number().int().nonnegative(),
   notificationLevel: ThreadNotificationLevelSchema,
@@ -611,7 +611,7 @@ export type ListMyThreadsResponse = z.infer<typeof ListMyThreadsResponseSchema>;
 // 그래서 두 필드를 nullable 로 좁힙니다(masked 가 아니면 항상 채워짐).
 export const SearchContextMessageSchema = z.object({
   /** 마스킹 시 null — 권한 없는 채널 메시지의 PK 노출 차단(BLOCKER 보안 A1). */
-  messageId: z.string().uuid().nullable(),
+  messageId: z.guid().nullable(),
   senderName: z.string().nullable(),
   /** HTML-escaped plain excerpt (no <mark>). null when masked. */
   text: z.string().nullable(),
@@ -625,10 +625,10 @@ export type SearchContextMessage = z.infer<typeof SearchContextMessageSchema>;
 // Task-015-B: message full-text search. Snippet carries `<mark>` HTML
 // from Postgres ts_headline; frontends must sanitize with DOMPurify.
 export const SearchResultSchema = z.object({
-  messageId: z.string().uuid(),
-  channelId: z.string().uuid(),
+  messageId: z.guid(),
+  channelId: z.guid(),
   channelName: z.string(),
-  senderId: z.string().uuid(),
+  senderId: z.guid(),
   senderName: z.string(),
   createdAt: z.string().datetime(),
   snippet: z.string(),
@@ -668,8 +668,8 @@ export type RecentSearchesResponse = z.infer<typeof RecentSearchesResponseSchema
 // S31 (FR-S02): GET /search/suggest 응답 — 수식어 자동완성 후보.
 // from:/in: 타이핑 중 워크스페이스 가시 채널명 + 멤버 username prefix-match.
 export const SearchSuggestResponseSchema = z.object({
-  channels: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
-  users: z.array(z.object({ id: z.string().uuid(), username: z.string() })),
+  channels: z.array(z.object({ id: z.guid(), name: z.string() })),
+  users: z.array(z.object({ id: z.guid(), username: z.string() })),
 });
 export type SearchSuggestResponse = z.infer<typeof SearchSuggestResponseSchema>;
 

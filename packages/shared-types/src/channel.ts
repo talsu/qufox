@@ -52,7 +52,7 @@ export const CreateChannelRequestSchema = z.object({
   topic: z.string().max(1024).optional(),
   // S13 (FR-CH-10): 생성 시 선택 입력. 미지정이면 null.
   description: ChannelDescriptionSchema.optional(),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.guid().nullable().optional(),
   // Task-012-D reviewer HIGH-1 fix: without this field, `zod.parse`
   // strips `isPrivate` silently and private channels are only
   // creatable via direct SQL. The default matches the Prisma default
@@ -69,7 +69,7 @@ export const UpdateChannelRequestSchema = z.object({
   topic: z.string().max(1024).nullable().optional(),
   // S13 (FR-CH-10): null 로 설명 삭제, 문자열로 갱신, undefined 면 변경 없음.
   description: ChannelDescriptionSchema.nullable().optional(),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.guid().nullable().optional(),
   // S15 (FR-CH-08): 슬로우모드 간격(초). 미지정이면 변경 없음, 0 이면 비활성화.
   slowmodeSeconds: SlowmodeSecondsSchema.optional(),
   // S51 (FR-PS-05): 핀 권한 채널 오버라이드. true = 채널 멤버 전체 허용,
@@ -106,9 +106,9 @@ export type ChannelRoleOverrideRequest = z.infer<typeof ChannelRoleOverrideReque
 
 export const MoveChannelRequestSchema = z
   .object({
-    categoryId: z.string().uuid().nullable().optional(),
-    beforeId: z.string().uuid().optional(),
-    afterId: z.string().uuid().optional(),
+    categoryId: z.guid().nullable().optional(),
+    beforeId: z.guid().optional(),
+    afterId: z.guid().optional(),
   })
   .refine((x) => !(x.beforeId && x.afterId), {
     message: 'beforeId and afterId are mutually exclusive',
@@ -122,8 +122,8 @@ export const ReorderChannelsRequestSchema = z.object({
   items: z
     .array(
       z.object({
-        id: z.string().uuid(),
-        categoryId: z.string().uuid().nullable(),
+        id: z.guid(),
+        categoryId: z.guid().nullable(),
       }),
     )
     .min(1)
@@ -132,7 +132,7 @@ export const ReorderChannelsRequestSchema = z.object({
 export type ReorderChannelsRequest = z.infer<typeof ReorderChannelsRequestSchema>;
 
 export const ReorderCategoriesRequestSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1).max(200),
+  ids: z.array(z.guid()).min(1).max(200),
 });
 export type ReorderCategoriesRequest = z.infer<typeof ReorderCategoriesRequestSchema>;
 
@@ -140,7 +140,7 @@ export type ReorderCategoriesRequest = z.infer<typeof ReorderCategoriesRequestSc
 // (no-op override) and are bounded by PermissionMaskSchema so an ADMIN cannot
 // inject an out-of-range / negative mask to escalate privileges.
 export const ChannelMemberOverrideRequestSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.guid(),
   allowMask: PermissionMaskSchema.optional().default(0),
   denyMask: PermissionMaskSchema.optional().default(0),
 });
@@ -156,8 +156,8 @@ export type ChannelMemberOverrideRequest = z.infer<typeof ChannelMemberOverrideR
  * BigInt 라 직렬화 계약을 string 으로 통일한다.
  */
 export const ChannelPermissionOverrideSchema = z.object({
-  id: z.string().uuid(),
-  channelId: z.string().uuid(),
+  id: z.guid(),
+  channelId: z.guid(),
   principalType: z.enum(['USER', 'ROLE']),
   // USER: User.id(UUID) · ROLE: 시스템 역할 리터럴(OWNER/…) 또는 커스텀 Role.id(UUID).
   principalId: z.string(),
@@ -176,9 +176,9 @@ export type ChannelPermissionOverrideListResponse = z.infer<
 >;
 
 export const ChannelSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  categoryId: z.string().uuid().nullable(),
+  id: z.guid(),
+  workspaceId: z.guid(),
+  categoryId: z.guid().nullable(),
   name: ChannelNameSchema,
   type: ChannelTypeSchema,
   topic: z.string().nullable(),
@@ -215,8 +215,8 @@ export type UpdateCategoryRequest = z.infer<typeof UpdateCategoryRequestSchema>;
 
 export const MoveCategoryRequestSchema = z
   .object({
-    beforeId: z.string().uuid().optional(),
-    afterId: z.string().uuid().optional(),
+    beforeId: z.guid().optional(),
+    afterId: z.guid().optional(),
   })
   .refine((x) => !(x.beforeId && x.afterId), {
     message: 'beforeId and afterId are mutually exclusive',
@@ -224,8 +224,8 @@ export const MoveCategoryRequestSchema = z
 export type MoveCategoryRequest = z.infer<typeof MoveCategoryRequestSchema>;
 
 export const CategorySchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
   name: CategoryNameSchema,
   description: z.string().nullable(),
   position: z.string(),
@@ -265,8 +265,8 @@ export type ListBrowsableChannelsResponse = z.infer<typeof ListBrowsableChannels
 // 간주한다(서버 calcBetween 재사용). anchor 는 즐겨찾기 목록 안의 채널 id 다.
 export const MoveFavoriteRequestSchema = z
   .object({
-    beforeId: z.string().uuid().optional(),
-    afterId: z.string().uuid().optional(),
+    beforeId: z.guid().optional(),
+    afterId: z.guid().optional(),
   })
   .refine((x) => !(x.beforeId && x.afterId), {
     message: 'beforeId and afterId are mutually exclusive',
@@ -275,7 +275,7 @@ export type MoveFavoriteRequest = z.infer<typeof MoveFavoriteRequestSchema>;
 
 // S43 (FR-CH-15): 단일 즐겨찾기 항목. position 은 와이어상 문자열(Decimal 직렬화).
 export const FavoriteSchema = z.object({
-  channelId: z.string().uuid(),
+  channelId: z.guid(),
   position: z.string(),
   createdAt: z.string().datetime(),
 });

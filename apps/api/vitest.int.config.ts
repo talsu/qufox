@@ -22,6 +22,6 @@ export default defineConfig({
     hookTimeout: 120000,
     globals: false,
     pool: 'forks',
-    poolOptions: { forks: { singleFork: true } },
+    maxWorkers: 1,
   },
 });

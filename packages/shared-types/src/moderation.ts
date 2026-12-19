@@ -53,22 +53,22 @@ export type KickUndoRequest = z.infer<typeof KickUndoRequestSchema>;
 
 /** S63 (FR-RM06): Ban 요청 바디 — 멤버/비멤버 userId 대상. 사유 선택. */
 export const BanMemberRequestSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.guid(),
   reason: ReasonSchema,
 });
 export type BanMemberRequest = z.infer<typeof BanMemberRequestSchema>;
 
 /** S63 (FR-RM06): 차단 목록 항목 DTO. */
 export const BannedMemberSchema = z.object({
-  workspaceId: z.string().uuid(),
-  userId: z.string().uuid(),
-  bannedBy: z.string().uuid(),
+  workspaceId: z.guid(),
+  userId: z.guid(),
+  bannedBy: z.guid(),
   reason: z.string().nullable(),
   createdAt: z.string().datetime(),
   /** 차단 대상 사용자 표시 정보(비멤버 차단도 사용자 행은 존재). */
   user: z
     .object({
-      id: z.string().uuid(),
+      id: z.guid(),
       username: z.string(),
       email: z.string().email(),
     })
@@ -97,7 +97,7 @@ export type TimeoutMemberRequest = z.infer<typeof TimeoutMemberRequestSchema>;
 
 /** S63 (FR-RM07): Timeout 응답 — 적용된 만료 시각. */
 export const TimeoutMemberResponseSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.guid(),
   /** 음소거 만료 시각(ISO UTC). lazy 체크 — 이 시각 후 자동 통과. */
   mutedUntil: z.string().datetime(),
 });
@@ -138,7 +138,7 @@ export type BulkMemberAction = z.infer<typeof BulkMemberActionSchema>;
 export const BulkMemberActionRequestSchema = z
   .object({
     action: BulkMemberActionSchema,
-    userIds: z.array(z.string().uuid()).min(1).max(BULK_MEMBER_ACTION_MAX),
+    userIds: z.array(z.guid()).min(1).max(BULK_MEMBER_ACTION_MAX),
     durationSeconds: z.number().int().min(TIMEOUT_MIN_SECONDS).max(TIMEOUT_MAX_SECONDS).optional(),
     // role 액션의 대상 역할(OWNER 제외 — 직접 배정 불가).
     role: z.enum(['ADMIN', 'MODERATOR', 'MEMBER', 'GUEST']).optional(),
@@ -176,11 +176,11 @@ export const BulkMemberActionResponseSchema = z.object({
   action: BulkMemberActionSchema,
   attemptedCount: z.number().int().nonnegative(),
   /** 실제 액션이 적용된 대상 userId 들. */
-  affected: z.array(z.string().uuid()),
+  affected: z.array(z.guid()),
   /** 권한/계층 등으로 건너뛴 대상 + 사유. */
   skipped: z.array(
     z.object({
-      userId: z.string().uuid(),
+      userId: z.guid(),
       reason: BulkMemberSkipReasonSchema,
     }),
   ),
@@ -200,7 +200,7 @@ export const BULK_DELETE_MAX = 200;
  */
 export const BulkDeleteRequestSchema = z
   .object({
-    messageIds: z.array(z.string().uuid()).min(1).max(BULK_DELETE_MAX).optional(),
+    messageIds: z.array(z.guid()).min(1).max(BULK_DELETE_MAX).optional(),
     latest: z.number().int().min(1).max(BULK_DELETE_MAX).optional(),
   })
   .superRefine((val, ctx) => {
@@ -218,7 +218,7 @@ export type BulkDeleteRequest = z.infer<typeof BulkDeleteRequestSchema>;
 /** S64 (FR-RM09): bulk purge 응답 — 실제 soft-delete 된 메시지 id 들과 개수. */
 export const BulkDeleteResponseSchema = z.object({
   deletedCount: z.number().int().nonnegative(),
-  messageIds: z.array(z.string().uuid()),
+  messageIds: z.array(z.guid()),
 });
 export type BulkDeleteResponse = z.infer<typeof BulkDeleteResponseSchema>;
 
@@ -290,18 +290,18 @@ export type ResolveReportRequest = z.infer<typeof ResolveReportRequestSchema>;
 
 /** S64 (FR-RM11): 신고 큐 항목 DTO. resolved* 는 미처리 시 null. */
 export const ModerationReportSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  messageId: z.string().uuid(),
-  channelId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
+  messageId: z.guid(),
+  channelId: z.guid(),
   // S64 fix-forward (security A-6 = MEDIUM-2): 신고자 계정 삭제 시 ON DELETE SET NULL
   // 로 익명화되어 null 일 수 있다.
-  reporterId: z.string().uuid().nullable(),
+  reporterId: z.guid().nullable(),
   category: ReportCategorySchema,
   reason: z.string().nullable(),
   createdAt: z.string().datetime(),
   resolvedAt: z.string().datetime().nullable(),
-  resolvedBy: z.string().uuid().nullable(),
+  resolvedBy: z.guid().nullable(),
   resolvedAction: ReportActionSchema.nullable(),
   /**
    * 신고된 메시지의 작성자 + 본문 스냅샷(삭제 메시지는 null content).
@@ -312,7 +312,7 @@ export const ModerationReportSchema = z.object({
    */
   message: z
     .object({
-      authorId: z.string().uuid(),
+      authorId: z.guid(),
       content: z.string().nullable(),
       deleted: z.boolean(),
       /** content 가 채널 ACL 로 마스킹됐는지(비공개 채널 비멤버). */
@@ -322,7 +322,7 @@ export const ModerationReportSchema = z.object({
   /** 신고자 표시 정보(계정 삭제·익명화 시 null). */
   reporter: z
     .object({
-      id: z.string().uuid(),
+      id: z.guid(),
       username: z.string(),
     })
     .nullable(),

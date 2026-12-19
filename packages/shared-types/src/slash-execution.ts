@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AbsoluteUrlSchema } from './absolute-url';
 import { ResponseTypeSchema } from './slash-command';
 
 /**
@@ -26,14 +27,14 @@ export const ExecuteSlashCommandRequestSchema = z.object({
   // 메시지 본문 상한(4000) - 가장 긴 sigil 토큰(`/tableflip ` 등) 여유분. 변환 후
   // 본문이 4000 을 넘지 않도록 보수적으로 3967 로 둔다.
   text: z.string().max(3967),
-  idempotencyKey: z.string().uuid(),
+  idempotencyKey: z.guid(),
 });
 export type ExecuteSlashCommandRequest = z.infer<typeof ExecuteSlashCommandRequestSchema>;
 
 // IN_CHANNEL 응답 — 채널에 게시한 메시지 id.
 export const ExecuteSlashInChannelResponseSchema = z.object({
   responseType: z.literal('IN_CHANNEL'),
-  messageId: z.string().uuid(),
+  messageId: z.guid(),
 });
 export type ExecuteSlashInChannelResponse = z.infer<typeof ExecuteSlashInChannelResponseSchema>;
 
@@ -48,8 +49,8 @@ export type ExecuteSlashInChannelResponse = z.infer<typeof ExecuteSlashInChannel
 // userId 로 라우팅하고 channelId 는 식별/디버깅 보조다(서버가 이미 해석한 대상).
 export const ExecuteSlashNavigateDmSchema = z.object({
   kind: z.literal('dm'),
-  channelId: z.string().uuid(),
-  userId: z.string().uuid(),
+  channelId: z.guid(),
+  userId: z.guid(),
 });
 
 // S81c (D15 / FR-SC-10): kind='channel' — 커스텀 REDIRECT_CHANNEL 액션이 가리키는 일반 채널로의
@@ -64,7 +65,7 @@ export const ExecuteSlashNavigateDmSchema = z.object({
 // (dm 변형과 동일 — userId 로 라우팅, channelId 보조).
 export const ExecuteSlashNavigateChannelSchema = z.object({
   kind: z.literal('channel'),
-  channelId: z.string().uuid(),
+  channelId: z.guid(),
   // 워크스페이스 slug — `/w/:slug/:channelName` 라우트의 첫 세그먼트.
   slug: z.string().min(1),
   // 채널 name(표시명 displayName 이 아니라 라우트 식별 name) — 두 번째 세그먼트.
@@ -100,10 +101,7 @@ export type ExecuteSlashEphemeralResponse = z.infer<typeof ExecuteSlashEphemeral
 // security HIGH-1 (S81b 리뷰): gifUrl/gifThumbUrl 은 채널 게시(unfurl) · <img src>
 // 로 직접 쓰이므로 javascript:/data: 등 비-https 스킴을 계약 수준에서 차단한다
 // (defense-in-depth — 서버 프록시도 동일 검증). https 전용 GIF URL 만 허용.
-const HttpsUrl = z
-  .string()
-  .url()
-  .refine((v) => v.startsWith('https://'), 'https only');
+const HttpsUrl = AbsoluteUrlSchema.refine((v) => v.startsWith('https://'), 'https only');
 
 export const ExecuteSlashGiphyPreviewResponseSchema = z.object({
   responseType: z.literal('GIPHY_PREVIEW'),
@@ -163,9 +161,9 @@ export type ReminderStatus = z.infer<typeof ReminderStatusSchema>;
 
 // GET /users/me/reminders 의 단일 항목.
 export const ReminderItemSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   // 발화 시 내비게이션할 채널(예약 시점의 채널). 채널 soft-delete 시 SetNull → null.
-  channelId: z.string().uuid().nullable(),
+  channelId: z.guid().nullable(),
   // 리마인드 본문(≤500자).
   message: z.string().max(500),
   // 예약 발화 시각(UTC ISO).
@@ -186,7 +184,7 @@ export const CreateReminderRequestSchema = z.object({
   when: z.string().min(1).max(200),
   message: z.string().min(1).max(500),
   // 발화 시 내비게이션 컨텍스트. execute 경로가 현재 채널 id 를 싣는다.
-  channelId: z.string().uuid().nullable().optional(),
+  channelId: z.guid().nullable().optional(),
 });
 export type CreateReminderRequest = z.infer<typeof CreateReminderRequestSchema>;
 

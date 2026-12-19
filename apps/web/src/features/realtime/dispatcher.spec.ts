@@ -1243,19 +1243,19 @@ describe('realtime dispatcher', () => {
       messageId: 'msg-e',
       embeds: [
         {
-          id: '55555555-5555-5555-5555-555555555555',
+          id: '55555555-5555-4555-8555-555555555555',
           url: 'https://a.com',
           title: 'A',
           description: null,
           siteName: 'A',
-          imageProxyUrl: '/links/embed-image/55555555-5555-5555-5555-555555555555',
+          imageProxyUrl: '/links/embed-image/55555555-5555-4555-8555-555555555555',
           suppressedAt: null,
         },
       ],
     });
     const row = readItems(qc).find((m) => m.id === 'msg-e') as { embeds?: Array<{ id: string }> };
     expect(row.embeds).toHaveLength(1);
-    expect(row.embeds?.[0].id).toBe('55555555-5555-5555-5555-555555555555');
+    expect(row.embeds?.[0].id).toBe('55555555-5555-4555-8555-555555555555');
     detach();
   });
 

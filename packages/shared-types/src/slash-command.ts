@@ -86,7 +86,7 @@ export const SendTemplateParamsSchema = z.object({
 export const RedirectChannelParamsSchema = z.object({
   actionType: z.literal('REDIRECT_CHANNEL'),
   // 네비게이션 대상 채널 id. 실행 시 본인 접근 가능 여부를 서버가 검증한다(IDOR 방지).
-  channelId: z.string().uuid(),
+  channelId: z.guid(),
 });
 
 // actionType 으로 구분되는 discriminated union — 본문(text/template/channelId)이 actionType 과

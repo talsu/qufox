@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     ...base.test,
-    poolOptions: { forks: { singleFork: false, minForks: 1, maxForks: 3 } },
+    maxWorkers: 3,
     isolate: true,
   },
 });

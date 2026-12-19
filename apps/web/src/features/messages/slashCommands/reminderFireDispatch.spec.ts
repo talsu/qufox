@@ -32,9 +32,9 @@ function makeFakeSocket(): Socket & { emit: (event: string, payload: unknown) =>
 }
 
 const validFire = {
-  reminderId: '11111111-1111-1111-1111-111111111111',
+  reminderId: '11111111-1111-4111-8111-111111111111',
   message: '회의 준비',
-  channelId: '22222222-2222-2222-2222-222222222222',
+  channelId: '22222222-2222-4222-8222-222222222222',
 };
 
 describe('dispatcher reminder:fire (S80 / FR-SC-06)', () => {
@@ -64,7 +64,7 @@ describe('dispatcher reminder:fire (S80 / FR-SC-06)', () => {
     // 채널 링크가 있으면 "채널로 이동" 액션이 붙는다.
     expect(toasts[0].action?.label).toBe('채널로 이동');
     toasts[0].action?.onClick();
-    expect(navigate).toHaveBeenCalledWith('/c/22222222-2222-2222-2222-222222222222');
+    expect(navigate).toHaveBeenCalledWith('/c/22222222-2222-4222-8222-222222222222');
 
     const keys = invalidate.mock.calls.map((c) =>
       JSON.stringify((c[0] as { queryKey: unknown }).queryKey),

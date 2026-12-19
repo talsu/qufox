@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const UuidSchema = z.string().uuid();
+// Preserve the wire format: hex groups only, without RFC version/variant checks.
+export const UuidSchema = z.guid();
 
 export const UserSchema = z.object({
   id: UuidSchema,

@@ -22,7 +22,9 @@ describe('S76 applyAppearanceToDOM (FR-PS-09 · Fork C1 · F-M1/F-M2)', () => {
     document.documentElement.style.removeProperty('--fs-chat');
     window.localStorage.clear();
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   // F-M2: theme 의 단일 소유자는 ThemeProvider 다 — applyAppearanceToDOM 은 density 만 쓴다.
   it('only applies density to the DOM (theme/localStorage are ThemeProvider-owned)', () => {
@@ -51,9 +53,9 @@ describe('S76 applyAppearanceToDOM (FR-PS-09 · Fork C1 · F-M1/F-M2)', () => {
   it('resolveTheme: DARK/LIGHT are literal, SYSTEM resolves via prefers-color-scheme', () => {
     expect(resolveTheme('DARK')).toBe('dark');
     expect(resolveTheme('LIGHT')).toBe('light');
-    vi.spyOn(window, 'matchMedia').mockReturnValue({
-      matches: true, // prefers light
-    } as MediaQueryList);
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-color-scheme: light)',
+    }));
     expect(resolveTheme('SYSTEM')).toBe('light');
   });
 

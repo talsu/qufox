@@ -56,7 +56,7 @@ export type ProfileLink = z.infer<typeof ProfileLinkSchema>;
 
 /** GET /me/profile 응답. */
 export const ProfileViewSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   email: z.string().email(),
   username: z.string(),
   // FR-PS-02: handle 은 username 폴백(Option B). 백필 후엔 항상 채워진다.
@@ -143,7 +143,7 @@ export const AvatarPresignResultSchema = z.object({
   // multipart form action URL(MinIO presigned POST).
   url: z.string(),
   // presigned POST 폼 hidden 필드(key/policy/signature/Content-Type 등).
-  fields: z.record(z.string()).default({}),
+  fields: z.record(z.string(), z.string()).default({}),
   expiresAt: z.string().datetime(),
 });
 export type AvatarPresignResult = z.infer<typeof AvatarPresignResultSchema>;
@@ -194,7 +194,7 @@ export type BannerPresignInput = z.infer<typeof BannerPresignInputSchema>;
 export const BannerPresignResultSchema = z.object({
   key: z.string(),
   url: z.string(),
-  fields: z.record(z.string()).default({}),
+  fields: z.record(z.string(), z.string()).default({}),
   expiresAt: z.string().datetime(),
 });
 export type BannerPresignResult = z.infer<typeof BannerPresignResultSchema>;
@@ -233,8 +233,8 @@ export const WS_AVATAR_KEY_RE = /^ws-avatars\/[^/]+\/[^/]+\/[A-Za-z0-9_.-]+$/;
  * 응답한다(클라가 폼을 빈 값으로 안전 초기화).
  */
 export const WorkspaceMemberProfileViewSchema = z.object({
-  workspaceId: z.string().uuid(),
-  userId: z.string().uuid(),
+  workspaceId: z.guid(),
+  userId: z.guid(),
   nickname: z.string().nullable(),
   // presigned GET URL(null = ws아바타 미설정 → 전역/기본 폴백).
   avatarUrl: z.string().nullable(),
@@ -270,7 +270,7 @@ export type WsAvatarPresignInput = z.infer<typeof WsAvatarPresignInputSchema>;
 export const WsAvatarPresignResultSchema = z.object({
   key: z.string(),
   url: z.string(),
-  fields: z.record(z.string()).default({}),
+  fields: z.record(z.string(), z.string()).default({}),
   expiresAt: z.string().datetime(),
 });
 export type WsAvatarPresignResult = z.infer<typeof WsAvatarPresignResultSchema>;
@@ -319,7 +319,7 @@ export type WsIconPresignInput = z.infer<typeof WsIconPresignInputSchema>;
 export const WsIconPresignResultSchema = z.object({
   key: z.string(),
   url: z.string(),
-  fields: z.record(z.string()).default({}),
+  fields: z.record(z.string(), z.string()).default({}),
   expiresAt: z.string().datetime(),
 });
 export type WsIconPresignResult = z.infer<typeof WsIconPresignResultSchema>;
@@ -355,7 +355,7 @@ export type WsIconFinalizeResult = z.infer<typeof WsIconFinalizeResultSchema>;
 
 /** S75 (FR-PS-07): 팝오버 역할 뱃지에 쓰는 커스텀 역할 요약(id/이름/색). */
 export const MemberFullProfileRoleSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   name: z.string(),
   /** "#RRGGBB" 또는 null(색 없음 — 기본 뱃지 색). */
   color: z.string().nullable(),
@@ -368,7 +368,7 @@ export type FullProfilePresenceStatus = z.infer<typeof FullProfilePresenceStatus
 
 export const MemberFullProfileViewSchema = z.object({
   // ── 전역 신원(User) ──
-  userId: z.string().uuid(),
+  userId: z.guid(),
   username: z.string(),
   /** @핸들(handle ?? username 폴백). */
   handle: z.string(),

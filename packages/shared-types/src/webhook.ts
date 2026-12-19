@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AbsoluteUrlSchema } from './absolute-url';
 import { MessageContentSchema } from './message';
 import { RichEmbedArraySchema } from './rich-embed';
 
@@ -33,17 +34,16 @@ const WebhookNameSchema = z.string().trim().min(1).max(WEBHOOK_NAME_MAX);
 // `file:`/`ftp:`/`http://169.254.169.254/...`(SSRF·내부망) 같은 scheme 도 통과하므로,
 // 향후 DS Avatar 이미지 슬롯 도입 시 인증 없는 인커밍 게시자가 임의 fetch URL 을 모든
 // 채널 뷰어에게 주입하는 표면을 미리 막는다. CreateWebhookRequest/인커밍 payload 공통.
-const AvatarUrlSchema = z
-  .string()
-  .url()
-  .max(WEBHOOK_AVATAR_URL_MAX)
-  .refine((u) => /^https?:\/\//i.test(u), { message: 'avatar URL must be http(s)' });
+const AvatarUrlSchema = AbsoluteUrlSchema.max(WEBHOOK_AVATAR_URL_MAX).refine(
+  (u) => /^https?:\/\//i.test(u),
+  { message: 'avatar URL must be http(s)' },
+);
 
 // ── 1. 관리 REST ─────────────────────────────────────────────────────────────
 
 /** POST /workspaces/:id/webhooks 요청. channelId = 게시 대상 채널. */
 export const CreateWebhookRequestSchema = z.object({
-  channelId: z.string().uuid(),
+  channelId: z.guid(),
   name: WebhookNameSchema,
   botDisplayName: WebhookNameSchema.optional(),
   avatarUrl: AvatarUrlSchema.optional(),
@@ -52,13 +52,13 @@ export type CreateWebhookRequest = z.infer<typeof CreateWebhookRequestSchema>;
 
 /** 웹훅 메타(토큰 평문/해시 절대 비노출). 목록/생성/회전 응답의 공통 본체. */
 export const WebhookSummarySchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  channelId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
+  channelId: z.guid(),
   name: z.string(),
   botDisplayName: z.string().nullable(),
   avatarUrl: z.string().nullable(),
-  createdBy: z.string().uuid(),
+  createdBy: z.guid(),
   createdAt: z.string(), // ISO8601
   rotatedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),

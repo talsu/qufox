@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AbsoluteUrlSchema } from './absolute-url';
 
 /**
  * S84b (D16 / FR-RC12) — 봇/웹훅 rich embed 배열 계약.
@@ -24,11 +25,10 @@ export const RICH_EMBED_FOOTER_TEXT_MAX = 2048;
 export const RICH_EMBED_URL_MAX = 2048;
 
 /** http(s) scheme 만 허용하는 URL(SSRF hardening · S84a avatar 일관). */
-const HttpUrlSchema = z
-  .string()
-  .url()
-  .max(RICH_EMBED_URL_MAX)
-  .refine((u) => /^https?:\/\//i.test(u), { message: 'URL must be http(s)' });
+const HttpUrlSchema = AbsoluteUrlSchema.max(RICH_EMBED_URL_MAX).refine(
+  (u) => /^https?:\/\//i.test(u),
+  { message: 'URL must be http(s)' },
+);
 
 /**
  * color: `#RRGGBB` 또는 `RRGGBB`(앞 # 선택) 6자리 hex. 정규화는 서비스가

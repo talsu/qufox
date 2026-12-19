@@ -46,17 +46,17 @@
     "prepare": "simple-git-hooks || true"
   },
   "devDependencies": {
-    "@eslint/js": "9.15.0",
+    "@eslint/js": "9.39.4",
     "@size-limit/file": "^12.1.0",
-    "@types/node": "20.11.30",
-    "@typescript-eslint/parser": "^8.58.2",
-    "eslint": "9.15.0",
+    "@types/node": "22.19.11",
+    "@typescript-eslint/parser": "^8.76.0",
+    "eslint": "9.39.4",
     "lint-staged": "15.2.10",
     "prettier": "3.3.3",
     "simple-git-hooks": "2.11.1",
-    "socket.io-client": "4.8.1",
-    "tsx": "4.19.2",
-    "turbo": "2.3.3",
+    "socket.io-client": "4.8.4",
+    "tsx": "4.23.16",
+    "turbo": "2.11.17",
     "typescript": "5.6.3"
   },
   "simple-git-hooks": {
@@ -73,9 +73,17 @@
   },
   "pnpm": {
     "overrides": {
-      "express>path-to-regexp": "0.1.13",
-      "multer": ">=2.0.2",
-      "@remix-run/router": ">=1.23.2"
+      "multer": "2.5.0",
+      "vite": "7.3.8",
+      "yaml@2.5.1": "2.8.3",
+      "uuid@10": "11.1.1",
+      "tsup>esbuild": "0.28.2",
+      "minimatch@9": "11.0.19",
+      "glob@10": "14.0.9",
+      "css-what@6": "8.1.0",
+      "file-type@20": "21.3.4",
+      "qs@6": "6.16.1",
+      "uuid@9": "11.1.1"
     }
   }
 }

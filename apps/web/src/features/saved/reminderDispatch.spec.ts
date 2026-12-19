@@ -29,9 +29,9 @@ function makeFakeSocket(): Socket & { emit: (event: string, payload: unknown) =>
 }
 
 const validFire = {
-  savedMessageId: '11111111-1111-1111-1111-111111111111',
-  messageId: '22222222-2222-2222-2222-222222222222',
-  channelId: '33333333-3333-3333-3333-333333333333',
+  savedMessageId: '11111111-1111-4111-8111-111111111111',
+  messageId: '22222222-2222-4222-8222-222222222222',
+  channelId: '33333333-3333-4333-8333-333333333333',
   channelName: 'general',
   messagePreview: '나중에 다시 볼 메시지',
   originalSavedAt: '2025-01-01T00:00:00.000Z',

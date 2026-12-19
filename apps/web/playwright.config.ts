@@ -72,7 +72,7 @@ const WORKERS = Number(process.env.PLAYWRIGHT_WORKERS ?? 4);
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /.*\.e2e\.ts/,
+  testMatch: /.*\.e2e\.ts$/,
   testIgnore: /iphone\.e2e\.ts$/,
   updateSnapshots: 'none',
   fullyParallel: true,

@@ -23,7 +23,7 @@ export const LoginRequestSchema = z.object({
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
 export const AuthUserSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   email: z.string().email(),
   username: z.string().min(2).max(32),
   createdAt: z.string().datetime(),
@@ -37,7 +37,7 @@ export type AuthUser = z.infer<typeof AuthUserSchema>;
 // emailVerified=false 를 감지해 인증 대기 화면(.qf-verify-email-gate)을 렌더한다.
 // 기존 me 응답(id/email/username)에 emailVerified 만 additive 로 더한다.
 export const MeResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   email: z.string().email(),
   username: z.string().min(2).max(32),
   emailVerified: z.boolean(),

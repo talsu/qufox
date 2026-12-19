@@ -46,18 +46,18 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
 
 /** S64 (FR-RM12): 감사 로그 항목 DTO. details 는 임의 컨텍스트(Json). */
 export const AuditLogEntrySchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  actorId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
+  actorId: z.guid(),
   action: z.string(),
-  targetId: z.string().uuid().nullable(),
-  channelId: z.string().uuid().nullable(),
-  details: z.unknown().nullable(),
+  targetId: z.guid().nullable(),
+  channelId: z.guid().nullable(),
+  details: z.unknown().nullable().optional(),
   createdAt: z.string().datetime(),
   /** 액터 표시 정보(사용자 삭제 시 null). */
   actor: z
     .object({
-      id: z.string().uuid(),
+      id: z.guid(),
       username: z.string(),
     })
     .nullable(),
@@ -67,7 +67,7 @@ export const AuditLogEntrySchema = z.object({
   // 둘 다 forward-compat optional(구 클라/캐시 안전).
   target: z
     .object({
-      id: z.string().uuid(),
+      id: z.guid(),
       username: z.string(),
     })
     .nullable()
@@ -84,7 +84,7 @@ export const ListAuditLogsQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(AUDIT_LOG_PAGE_MAX).optional(),
   action: z.string().max(64).optional(),
-  actorId: z.string().uuid().optional(),
+  actorId: z.guid().optional(),
 });
 export type ListAuditLogsQuery = z.infer<typeof ListAuditLogsQuerySchema>;
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AbsoluteUrlSchema } from './absolute-url';
 
 /**
  * S86 (FR-MN-15): Web Push(VAPID) 컨트랙트 — 서버(apps/api)와 클라이언트(apps/web)가
@@ -52,11 +53,9 @@ export function isAllowedPushEndpoint(raw: string): boolean {
   return ALLOWED_PUSH_HOST_SUFFIXES.some((s) => host.endsWith(s));
 }
 
-const PushEndpointSchema = z
-  .string()
-  .url()
-  .max(PUSH_ENDPOINT_MAX)
-  .refine(isAllowedPushEndpoint, { message: 'endpoint must be a known https push service' });
+const PushEndpointSchema = AbsoluteUrlSchema.max(PUSH_ENDPOINT_MAX).refine(isAllowedPushEndpoint, {
+  message: 'endpoint must be a known https push service',
+});
 
 export const PushSubscriptionKeysSchema = z.object({
   // ECDH 공개키(base64url). 길이 검증은 BE 가 web-push 에 위임(형식 단언은 비어있지 않음만).

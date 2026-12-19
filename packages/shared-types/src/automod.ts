@@ -133,8 +133,8 @@ function refineTimeout(
 
 /** FR-RM10a/b: AutoMod 규칙 응답 DTO. spam 파라미터는 nullable(KEYWORD 룰은 null). */
 export const AutoModRuleSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
   name: z.string(),
   triggerType: AutoModTriggerSchema,
   keywords: z.array(z.string()),
@@ -145,20 +145,17 @@ export const AutoModRuleSchema = z.object({
   mentionThreshold: z.number().int().nullable(),
   repeatThreshold: z.number().int().nullable(),
   windowSeconds: z.number().int().nullable(),
-  exemptRoleIds: z.array(z.string().uuid()),
-  exemptChannelIds: z.array(z.string().uuid()),
+  exemptRoleIds: z.array(z.guid()),
+  exemptChannelIds: z.array(z.guid()),
   enabled: z.boolean(),
-  createdBy: z.string().uuid(),
+  createdBy: z.guid(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
 export type AutoModRule = z.infer<typeof AutoModRuleSchema>;
 
-const ExemptRoleIdsSchema = z.array(z.string().uuid()).max(AUTOMOD_EXEMPT_ROLES_MAX).optional();
-const ExemptChannelIdsSchema = z
-  .array(z.string().uuid())
-  .max(AUTOMOD_EXEMPT_CHANNELS_MAX)
-  .optional();
+const ExemptRoleIdsSchema = z.array(z.guid()).max(AUTOMOD_EXEMPT_ROLES_MAX).optional();
+const ExemptChannelIdsSchema = z.array(z.guid()).max(AUTOMOD_EXEMPT_CHANNELS_MAX).optional();
 const TimeoutSecondsSchema = z
   .number()
   .int()
@@ -253,8 +250,8 @@ export const UpdateAutoModRuleRequestSchema = z
       .max(AUTOMOD_TIMEOUT_MAX_SECONDS)
       .nullable()
       .optional(),
-    exemptRoleIds: z.array(z.string().uuid()).max(AUTOMOD_EXEMPT_ROLES_MAX).optional(),
-    exemptChannelIds: z.array(z.string().uuid()).max(AUTOMOD_EXEMPT_CHANNELS_MAX).optional(),
+    exemptRoleIds: z.array(z.guid()).max(AUTOMOD_EXEMPT_ROLES_MAX).optional(),
+    exemptChannelIds: z.array(z.guid()).max(AUTOMOD_EXEMPT_CHANNELS_MAX).optional(),
     enabled: z.boolean().optional(),
   })
   .superRefine((val, ctx) => {

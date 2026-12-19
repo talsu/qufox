@@ -138,7 +138,7 @@ export function extractUnfurlUrls(content: string): string[] {
  *   nullable 필드로 명시한다(클라가 hide 판정에 쓸 수 있음).
  */
 export const MessageEmbedDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   url: z.string(),
   title: z.string().nullable().default(null),
   description: z.string().nullable().default(null),

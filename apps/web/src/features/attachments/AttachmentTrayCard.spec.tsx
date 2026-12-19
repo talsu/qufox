@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { AttachmentTrayCard } from './AttachmentTrayCard';
 import type { TrayItem } from './useAttachmentUpload';
@@ -27,7 +27,7 @@ function item(over: Partial<TrayItem> = {}): TrayItem {
 
 function renderCard(
   it: TrayItem,
-  handlers: Partial<Record<string, ReturnType<typeof vi.fn>>> = {},
+  handlers: Partial<Record<string, Mock<(...args: unknown[]) => void>>> = {},
 ) {
   const onRemove = handlers.onRemove ?? vi.fn();
   const onRetry = handlers.onRetry ?? vi.fn();
