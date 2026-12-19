@@ -22,11 +22,12 @@ function handleMatch(sources, content) {
   }
   return null;
 }
-function handleValidate(source, probe) {
+function handleValidate(source, probe, budgetMs) {
   let re;
   try { re = new RegExp(source); } catch (e) { return false; }
+  const start = performance.now();
   re.test(probe);
-  return true;
+  return performance.now() - start <= budgetMs;
 }
 if (parentPort) {
   parentPort.on('message', (msg) => {
@@ -34,7 +35,7 @@ if (parentPort) {
       parentPort.postMessage({ kind: 'match', id: msg.id, matched: handleMatch(msg.sources, msg.content) });
       return;
     }
-    parentPort.postMessage({ kind: 'validate', id: msg.id, ok: handleValidate(msg.source, msg.probe) });
+    parentPort.postMessage({ kind: 'validate', id: msg.id, ok: handleValidate(msg.source, msg.probe, msg.budgetMs) });
   });
 }
 `;
@@ -287,7 +288,15 @@ export class AutoModRegexRunner implements OnModuleInit, OnModuleDestroy {
     const worker = this.ensureMatchWorker();
     if (!worker) return Promise.resolve(validateRegexSafetyInline(source, undefined, probe));
     const id = ++this.reqSeq;
-    const req: AutoModRegexWorkerRequest = { kind: 'validate', id, source, probe };
+    // Keep the outer timeout for scheduling, but reject probes that already
+    // exceed the live match budget on this machine, even on fast CPUs.
+    const req: AutoModRegexWorkerRequest = {
+      kind: 'validate',
+      id,
+      source,
+      probe,
+      budgetMs: AutoModRegexRunner.MATCH_WATCHDOG_MS,
+    };
 
     let timer: NodeJS.Timeout | undefined;
     return new Promise<boolean>((resolve) => {
