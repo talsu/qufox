@@ -17,6 +17,9 @@ import { UploadRateLimitService } from '../../../src/attachments/upload-rate-lim
 import { ChannelAccessByIdGuard } from '../../../src/attachments/guards/channel-access-by-id.guard';
 import { ChannelAccessService } from '../../../src/channels/permission/channel-access.service';
 import { WorkspacesService } from '../../../src/workspaces/workspaces.service';
+import { PasswordService } from '../../../src/auth/services/password.service';
+import { DiscoverCacheService } from '../../../src/workspaces/discover-cache.service';
+import { IpSoftBlockService } from '../../../src/workspaces/moderation/ip-soft-block.service';
 import { OutboxService } from '../../../src/common/outbox/outbox.service';
 // S63 fix-forward (G · S62 fallout): ChannelAccessService 는 non-Optional AuditService 에,
 // WorkspacesService 는 MemberRoleService(S62) + ModerationService(S63 A-1)에 의존하므로
@@ -118,6 +121,9 @@ describe('S55 attachment policy + GC + proxy (int)', () => {
         AuditService,
         MemberRoleService,
         ModerationService,
+        PasswordService,
+        DiscoverCacheService,
+        IpSoftBlockService,
         WorkspacesService,
         { provide: S3Service, useValue: s3Stub },
         { provide: REDIS, useValue: redis },

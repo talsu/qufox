@@ -17,6 +17,10 @@ import { MsgIntEnv, bearer, seedMessageStack, setupMsgIntEnv } from '../messages
 let env: MsgIntEnv;
 let stack: Awaited<ReturnType<typeof seedMessageStack>>;
 
+function preview(actor: typeof stack.member) {
+  return { id: actor.userId, username: actor.username, displayName: null };
+}
+
 beforeAll(async () => {
   env = await setupMsgIntEnv();
   stack = await seedMessageStack(env.baseUrl);
@@ -107,14 +111,18 @@ describe('Reactions API (task-013-B / S39 toggle)', () => {
       .set(bearer(stack.member.accessToken));
     expect(list.status).toBe(200);
     const found = list.body.items.find((m: { id: string }) => m.id === msgId);
-    expect(found.reactions).toEqual([{ emoji: '👍', count: 1, byMe: true }]);
+    expect(found.reactions).toEqual([
+      { emoji: '👍', count: 1, byMe: true, previewUsers: [preview(stack.member)] },
+    ]);
 
     // admin viewing — byMe must be false since admin hasn't reacted.
     const listAdmin = await request(env.baseUrl)
       .get(`/workspaces/${stack.workspaceId}/channels/${stack.channelId}/messages`)
       .set(bearer(stack.admin.accessToken));
     const adminView = listAdmin.body.items.find((m: { id: string }) => m.id === msgId);
-    expect(adminView.reactions).toEqual([{ emoji: '👍', count: 1, byMe: false }]);
+    expect(adminView.reactions).toEqual([
+      { emoji: '👍', count: 1, byMe: false, previewUsers: [preview(stack.member)] },
+    ]);
   });
 
   it('DELETE own reaction → 204, row gone', async () => {
@@ -347,7 +355,18 @@ describe('Reactions API (task-013-B / S39 toggle)', () => {
     const one = await request(env.baseUrl)
       .get(`/workspaces/${stack.workspaceId}/channels/${stack.channelId}/messages/${msgId}`)
       .set(bearer(stack.member.accessToken));
-    expect(one.body.message.reactions).toEqual([{ emoji: '🚀', count: 3, byMe: true }]);
+    const rows = await env.prisma.messageReaction.findMany({
+      where: { messageId: msgId },
+      orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+    });
+    const actors = [stack.member, stack.admin, stack.owner];
+    expect(rows).toHaveLength(3);
+    const previewUsers = rows.map((row) =>
+      preview(actors.find((actor) => actor.userId === row.userId)!),
+    );
+    expect(one.body.message.reactions).toEqual([
+      { emoji: '🚀', count: 3, byMe: true, previewUsers },
+    ]);
   });
 
   // ── S40 (FR-RE07): ADD_REACTIONS(카탈로그 0x20) override → ADR-4 fold ─────────
@@ -716,7 +735,9 @@ describe('Custom emoji reactions (S41 · FR-EM06)', () => {
     const one = await request(env.baseUrl)
       .get(`/workspaces/${stack.workspaceId}/channels/${stack.channelId}/messages/${msgId}`)
       .set(bearer(stack.member.accessToken));
-    expect(one.body.message.reactions).toEqual([{ emoji: '👍', count: 1, byMe: true }]);
+    expect(one.body.message.reactions).toEqual([
+      { emoji: '👍', count: 1, byMe: true, previewUsers: [preview(stack.member)] },
+    ]);
   });
 
   it('FR-EM06: deleting the custom emoji SetNulls customEmojiId but keeps the reaction row + slug', async () => {

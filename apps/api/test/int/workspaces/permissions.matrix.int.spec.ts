@@ -26,6 +26,7 @@ type Actors = {
 
 let actors: Actors;
 let workspaceId: string;
+let workspaceSlug: string;
 let targetMemberId: string;
 // Message matrix state (task-004). Each role has one message so self/other can
 // be resolved per-case.
@@ -53,6 +54,7 @@ async function seedWorkspace(): Promise<void> {
     .send({ name: 'MatrixWs', slug: `mx-${Date.now().toString(36)}` })
     .expect(201);
   workspaceId = create.body.id;
+  workspaceSlug = create.body.slug;
 
   // Invite admin + member
   const inv = await request(env.baseUrl)
@@ -158,6 +160,7 @@ function resolvePath(
 }
 
 function bodyFor(method: string, path: string): object | undefined {
+  if (method === 'DELETE' && path === '/workspaces/:id') return { confirmation: workspaceSlug };
   if (method === 'POST' && path.endsWith('/workspaces')) {
     return { name: 'From Matrix', slug: `mtx-${Math.random().toString(36).slice(2, 10)}` };
   }
