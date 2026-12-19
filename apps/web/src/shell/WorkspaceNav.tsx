@@ -82,7 +82,7 @@ export function WorkspaceNav({ workspaces, activeSlug }: Props): JSX.Element {
               className={cn(
                 'qf-server-btn',
                 active &&
-                  'rounded-[var(--r-md)] bg-[var(--accent)] text-[var(--text-onAccent)] before:h-[var(--nav-pill-h-active)]',
+                  'rounded-[var(--r-md)] bg-[var(--accent-solid)] text-[var(--text-onAccent)] before:h-[var(--nav-pill-h-active)]',
               )}
               data-unread={badge.variant !== 'none' ? 'true' : 'false'}
               data-mention={badge.variant === 'mention' ? 'true' : 'false'}

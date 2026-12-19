@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -17,7 +18,7 @@ test.setTimeout(60_000);
 test('command palette: combobox aria wiring is correct', async ({ page, request }) => {
   const stamp = Date.now();
   const slug = `cpa11y-${stamp.toString(36)}`;
-  const ownerRes = await request.post(`${API}/auth/signup`, {
+  const ownerRes = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: {
       email: `cpa11y-${stamp}@qufox.dev`,
@@ -35,10 +36,12 @@ test('command palette: combobox aria wiring is correct', async ({ page, request 
   await page.fill('[data-testid=login-email]', `cpa11y-${stamp}@qufox.dev`);
   await page.fill('[data-testid=login-password]', PW);
   await page.click('[data-testid=login-submit]');
-  await page.waitForURL('**/w/**');
+  await expect(page.getByTestId('home-username')).toBeVisible();
+  await page.goto(`/w/${slug}`);
+  await expect(page.getByTestId('shell-root')).toBeVisible();
 
-  // Open palette via Ctrl+K (the shortcut set up in task-008).
-  await page.keyboard.press('Control+KeyK');
+  // Ctrl+K opens QuickSwitcher; the action palette uses Ctrl+Shift+K.
+  await page.keyboard.press('Control+Shift+KeyK');
   const input = page.getByTestId('palette-input');
   await expect(input).toBeVisible();
 
@@ -55,7 +58,11 @@ test('command palette: combobox aria wiring is correct', async ({ page, request 
   await page.keyboard.press('ArrowDown');
   await expect(input).toHaveAttribute('aria-activedescendant', /command-palette-option-1/);
 
-  // Axe scan on the open palette.
+  // Measure the final colors, not an intermediate opacity during the modal transition.
+  await input.evaluate(async (el) => {
+    const dialog = el.closest('[role="dialog"]');
+    await Promise.all(dialog?.getAnimations().map((a) => a.finished) ?? []);
+  });
   const results = await new AxeBuilder({ page })
     .include('[role=combobox], [role=listbox]')
     .analyze();

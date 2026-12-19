@@ -203,7 +203,7 @@ function DraggableChannelRow({
   //    PointerSensor `activationConstraint: { distance: 4 }` (set
   //    on the outer DndContext) ensures a plain click still routes
   //    to the <Link> for navigation.
-  const { attributes, listeners, setNodeRef, isDragging } = useSortable({
+  const { listeners, setNodeRef, isDragging } = useSortable({
     id: channel.id,
     data: { type: 'channel', channelId: channel.id, categoryId: channel.categoryId },
     // S43 (FR-CH-15): 즐겨찾기 섹션(draggable=false)에서는 채널 reorder 드래그를
@@ -222,7 +222,8 @@ function DraggableChannelRow({
       {isDropTarget ? <DropLine /> : null}
       <li
         ref={setNodeRef}
-        {...(dragEnabled ? { ...attributes, ...listeners } : {})}
+        // Pointer-only sorting. Leave the list item semantic; its link owns keyboard focus.
+        {...(dragEnabled ? listeners : {})}
         style={style}
         // a11y(S22 review #4): `aria-selected` 는 listitem role 에 비허용 속성
         // → `aria-current="page"` 로 교정. DS 의 활성 배경 셀렉터
@@ -270,7 +271,6 @@ function DraggableChannelRow({
             interactive children still receive pointer events. */}
         <Link
           to={`/w/${workspaceSlug}/${channel.name}`}
-          tabIndex={-1}
           aria-label={channelOpenLabel(channel)}
           className="absolute inset-0"
         />

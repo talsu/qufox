@@ -73,6 +73,8 @@ const WORKERS = Number(process.env.PLAYWRIGHT_WORKERS ?? 4);
 export default defineConfig({
   testDir: './e2e',
   testMatch: /.*\.e2e\.ts/,
+  testIgnore: /iphone\.e2e\.ts$/,
+  updateSnapshots: 'none',
   fullyParallel: true,
   workers: WORKERS,
   forbidOnly: !!process.env.CI,
@@ -120,7 +122,18 @@ export default defineConfig({
     // task 가 `--project=prod` 등으로 명시 지정하지 않아도 기존 e2e
     // workflow (smoke / auth / shell ...) 가 깨지지 않도록.
     {
+      name: 'webkit-iphone',
+      testIgnore: [],
+      testMatch: /iphone\.e2e\.ts$/,
+      use: {
+        ...devices['iPhone 14'],
+        browserName: 'webkit',
+        baseURL: ENV_BASE_URL ?? 'http://localhost:45173',
+      },
+    },
+    {
       name: 'chromium',
+      testIgnore: /iphone\.e2e\.ts$/,
       use: { ...devices['Desktop Chrome'] },
     },
   ],
