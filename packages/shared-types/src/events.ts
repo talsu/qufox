@@ -432,7 +432,7 @@ export const ReactionUpdatedReactionSchema = z.object({
   // replace 후 곧바로 <img> 칩을 렌더할 수 있게 한다. 유니코드 반응은 둘 다
   // 생략, **삭제된** 커스텀 이모지 반응은 customEmojiId=null(emoji 슬러그만) —
   // 클라 placeholder 분기. optional/nullable → S39/S40 와이어와 forward-compat.
-  customEmojiId: z.string().uuid().nullable().optional(),
+  customEmojiId: z.guid().nullable().optional(),
   url: z.string().nullable().optional(),
 });
 export type ReactionUpdatedReaction = z.infer<typeof ReactionUpdatedReactionSchema>;
@@ -625,11 +625,11 @@ export type ChannelPinRemovedPayload = z.infer<typeof ChannelPinRemovedPayloadSc
  * placeholder 가 내려온다(서버 측 동일 정책).
  */
 export const ReminderFirePayloadSchema = z.object({
-  savedMessageId: z.string().uuid(),
-  messageId: z.string().uuid(),
+  savedMessageId: z.guid(),
+  messageId: z.guid(),
   // S53 리뷰(reviewer n1 · security FINDING-4): 원본 채널이 soft-delete 되면 null.
   // 종전엔 messageId 로 위장(uuid 통과)해 클라가 잘못된 채널로 내비게이션할 수 있었다.
-  channelId: z.string().uuid().nullable(),
+  channelId: z.guid().nullable(),
   channelName: z.string(),
   messagePreview: z.string(),
   originalSavedAt: z.string().datetime(),
@@ -643,9 +643,9 @@ export type ReminderFirePayload = z.infer<typeof ReminderFirePayloadSchema>;
  * channelId 가 null 이면 클라가 채널 내비게이션을 숨긴다(예약 채널 soft-delete 시 SetNull).
  */
 export const ReminderNewFirePayloadSchema = z.object({
-  reminderId: z.string().uuid(),
+  reminderId: z.guid(),
   message: z.string(),
-  channelId: z.string().uuid().nullable(),
+  channelId: z.guid().nullable(),
 });
 export type ReminderNewFirePayload = z.infer<typeof ReminderNewFirePayloadSchema>;
 
@@ -656,7 +656,7 @@ export type ReminderNewFirePayload = z.infer<typeof ReminderNewFirePayloadSchema
  * payload 는 최소 식별자 + 변경 후 스냅샷(status·reminderAt nullable)이다.
  */
 export const SavedUpdatedPayloadSchema = z.object({
-  savedMessageId: z.string().uuid(),
+  savedMessageId: z.guid(),
   status: z.enum(['IN_PROGRESS', 'ARCHIVED', 'COMPLETED']),
   reminderAt: z.string().datetime().nullable(),
 });
@@ -775,7 +775,7 @@ export type WorkspacePresenceUpdatedPayload = z.infer<typeof WorkspacePresenceUp
  * 백엔드 범위 밖이다 — 서버는 매 ack 를 monotonic upsert 로 처리한다(퇴행 무시).
  */
 export const AckReadRequestSchema = z.object({
-  lastReadMessageId: z.string().uuid(),
+  lastReadMessageId: z.guid(),
   clientTimestamp: z.number().int().nonnegative().optional(),
 });
 export type AckReadRequest = z.infer<typeof AckReadRequestSchema>;
@@ -787,7 +787,7 @@ export type AckReadRequest = z.infer<typeof AckReadRequestSchema>;
  * S21 monotonic guard 를 의도적으로 우회하는 후진 경로(markUnread)다.
  */
 export const MarkUnreadRequestSchema = z.object({
-  messageId: z.string().uuid(),
+  messageId: z.guid(),
 });
 export type MarkUnreadRequest = z.infer<typeof MarkUnreadRequestSchema>;
 
@@ -798,7 +798,7 @@ export type MarkUnreadRequest = z.infer<typeof MarkUnreadRequestSchema>;
  * 전진시킨다(퇴행 ack no-op). 채널 읽지 않음과 독립적으로 스레드 읽지 않음만 0 으로 수렴.
  */
 export const ThreadAckRequestSchema = z.object({
-  lastReadMessageId: z.string().uuid(),
+  lastReadMessageId: z.guid(),
 });
 export type ThreadAckRequest = z.infer<typeof ThreadAckRequestSchema>;
 
@@ -808,7 +808,7 @@ export type ThreadAckRequest = z.infer<typeof ThreadAckRequestSchema>;
  * 와 동일한 비-monotonic 경로). Redis(TTL 5분) 히트 → Redis, miss → DB 복원.
  */
 export const UndoMarkAllReadRequestSchema = z.object({
-  snapshotId: z.string().uuid(),
+  snapshotId: z.guid(),
 });
 export type UndoMarkAllReadRequest = z.infer<typeof UndoMarkAllReadRequestSchema>;
 

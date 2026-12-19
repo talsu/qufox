@@ -16,7 +16,7 @@ const setOpenModal = vi.fn();
 let openModal: string | null = null;
 
 // useParams 반환값을 테스트별로 갈아끼우기 위한 가변 핸들.
-let params: { slug?: string; channelName?: string } = { slug: 'acme', channelName: 'general' };
+let params: { slug?: string; channelName?: string; '*'?: string } = {};
 
 // flat 순서: general → random → announce. id 와 name 매핑.
 const channelList = {
@@ -80,6 +80,13 @@ function press(over: Partial<KeyboardEventInit>): void {
 }
 
 describe('useGlobalShortcuts — unread channel navigation (S82b · FR-KS-04)', () => {
+  it('cycles from the current channel on the desktop /w/:slug/* route', () => {
+    params = { slug: 'acme', '*': 'random' };
+    renderHook(() => useGlobalShortcuts());
+    press({ key: 'ArrowDown', altKey: true });
+    expect(navigate).toHaveBeenCalledWith('/w/acme/announce');
+  });
+
   it('Alt+Shift+↓ navigates to the next unread channel after the current one', () => {
     // random + announce 읽지 않음, 현재는 general → 다음 읽지 않음 = random.
     unreadSummary = {

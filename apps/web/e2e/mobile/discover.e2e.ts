@@ -10,10 +10,10 @@ test('mobile /discover shows qf-m-segment category tabs + row list for PUBLIC wo
   browser,
   request,
 }) => {
-  const stamp = Date.now();
+  const stamp = `${Date.now().toString(36)}x${test.info().workerIndex}`;
   const viewerEmail = `md-v-${stamp}@qufox.dev`;
   const viewerUser = `mdv${stamp}`;
-  const slug = `md-${stamp.toString(36)}`;
+  const slug = `md-${stamp}`;
 
   const viewerToken = await signupToken(request, viewerEmail, viewerUser);
   await bootstrapWorkspace(request, viewerToken, { name: 'MDViewer', slug, channels: ['general'] });
@@ -21,11 +21,11 @@ test('mobile /discover shows qf-m-segment category tabs + row list for PUBLIC wo
   // Seed a PUBLIC workspace owned by another user so the viewer sees it.
   // 071-M0 C12: 미인증 owner 는 S66 게이트에 걸려 시드가 무산된다 — verify 포함 헬퍼 사용.
   const ownerToken = await signupToken(request, `md-o-${stamp}@qufox.dev`, `mdo${stamp}`);
-  const pubSlug = `pub-${stamp.toString(36)}`;
-  await request.post(`${API}/workspaces`, {
+  const pubSlug = `mobilepub-${stamp}`;
+  const created = await request.post(`${API}/workspaces`, {
     headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
     data: {
-      name: 'MobilePub',
+      name: pubSlug,
       slug: pubSlug,
       visibility: 'PUBLIC',
       category: 'TECH',
@@ -33,6 +33,7 @@ test('mobile /discover shows qf-m-segment category tabs + row list for PUBLIC wo
     },
   });
 
+  expect(created.status()).toBe(201);
   const context = await browser.newContext({ viewport: MOBILE_VIEWPORT });
   const page = await context.newPage();
   await loginUI(page, viewerEmail, slug);
@@ -44,6 +45,10 @@ test('mobile /discover shows qf-m-segment category tabs + row list for PUBLIC wo
     'aria-selected',
     'true',
   );
+  // Discovery ranks by membership, not creation date. A new single-member
+  // workspace is not guaranteed to be on the first page of a populated DB.
+  await expect(page.locator('[data-testid^="mobile-discover-row-"]').first()).toBeVisible();
+  await page.getByTestId('mobile-discover-search-input').fill(pubSlug);
   await expect(page.getByTestId(`mobile-discover-row-${pubSlug}`)).toBeVisible();
 
   await page.getByTestId('mobile-discover-cat-TECH').click();

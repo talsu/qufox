@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -9,7 +10,6 @@ import { test, expect } from '@playwright/test';
  */
 
 const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(45_000);
@@ -21,7 +21,7 @@ test('brand-mark on the rail navigates to /dm and no separate DM icon exists', a
   const stamp = `${Date.now()}${Math.floor(Math.random() * 99999)}`;
   const email = `hbf-${stamp}@qufox.dev`;
   const username = `hbf${stamp}`;
-  await request.post(`${API}/auth/signup`, {
+  await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });

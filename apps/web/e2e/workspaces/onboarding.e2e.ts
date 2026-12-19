@@ -1,4 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { verifyEmail } from '../auth/verify-email';
+import { expectMyRole } from './member-role';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
 
@@ -10,9 +12,10 @@ const PW = 'Quanta-Beetle-Nebula-42!';
  *      (규칙 동의 → 관심사 → 웰컴) 전체화면 모달이 순서대로 진행된다(happy path).
  */
 test.setTimeout(90_000);
-test('생성자 CTA + 신규 멤버 온보딩 3단계 happy path', async ({ page, browser }) => {
-  const stamp = Date.now();
-  const slug = `onb-${stamp.toString(36)}`;
+
+async function createWorkspaceAsOwner(page: Page) {
+  const stamp = `${Date.now()}${test.info().workerIndex}`;
+  const slug = `onb-${stamp}`;
 
   // --- OWNER: signup → create workspace ---
   const emailA = `obo-${stamp}@qufox.dev`;
@@ -22,6 +25,7 @@ test('생성자 CTA + 신규 멤버 온보딩 3단계 happy path', async ({ page
   await page.getByTestId('signup-username').fill(usernameA);
   await page.getByTestId('signup-password').fill(PW);
   await page.getByTestId('signup-submit').click();
+  await verifyEmail(page, emailA);
   await expect(page.getByTestId('home-username')).toHaveText(usernameA);
 
   await page.goto('/w/new');
@@ -29,13 +33,22 @@ test('생성자 CTA + 신규 멤버 온보딩 3단계 happy path', async ({ page
   await page.getByTestId('ws-slug').fill(slug);
   await page.getByTestId('ws-create-submit').click();
   await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
-  await expect(page.getByTestId('ws-my-role')).toHaveText('OWNER');
+  await expectMyRole(page, usernameA, 'OWNER');
 
+  return { slug, stamp };
+}
+
+test('생성자에게 빈 기본 채널의 초대 CTA가 보인다', async ({ page }) => {
+  const { slug } = await createWorkspaceAsOwner(page);
   // --- FR-W09a AC: 빈 기본 채널 empty state + 생성자 CTA 가 보인다 ---
+  await page.goto(`/w/${slug}/general`);
   await expect(page.getByTestId('channel-empty')).toBeVisible();
   await expect(page.getByTestId('creator-empty-cta')).toBeVisible();
   await expect(page.getByTestId('creator-cta-invite')).toBeVisible();
+});
 
+test('신규 멤버 온보딩 3단계 happy path', async ({ page, browser }) => {
+  const { slug, stamp } = await createWorkspaceAsOwner(page);
   const baseURL = page.url().replace(/\/w\/.*$/, '');
 
   // --- OWNER: 온보딩 설정(규칙 + 질문 + 웰컴) ---
@@ -48,7 +61,13 @@ test('생성자 CTA + 신규 멤버 온보딩 3단계 happy path', async ({ page
   await page.getByTestId('question-add').click();
   await expect(page.getByText('어떤 일을 하시나요?')).toBeVisible();
   await page.getByTestId('welcome-message-input').fill('환영합니다!');
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/workspaces/${slug}/onboarding/admin/welcome`) &&
+      response.request().method() === 'PUT',
+  );
   await page.getByTestId('welcome-save').click();
+  expect((await saved).ok()).toBe(true);
 
   // --- OWNER: 초대 코드 생성(워크스페이스 nav 의 invite 버튼 — create-and-invite e2e 선례) ---
   await page.goto(`${baseURL}/w/${slug}`);
@@ -68,6 +87,7 @@ test('생성자 CTA + 신규 멤버 온보딩 3단계 happy path', async ({ page
   await bPage.getByTestId('signup-username').fill(usernameB);
   await bPage.getByTestId('signup-password').fill(PW);
   await bPage.getByTestId('signup-submit').click();
+  await verifyEmail(bPage, emailB);
   await expect(bPage.getByTestId('home-username')).toHaveText(usernameB);
 
   await bPage.goto(`${baseURL}/invite/${code}`);
@@ -81,10 +101,23 @@ test('생성자 CTA + 신규 멤버 온보딩 3단계 happy path', async ({ page
 
   // Step2: 관심사 — 건너뛰기로 완료.
   await expect(bPage.getByTestId('onboarding-step-interests')).toBeVisible();
+  await expect(bPage.getByRole('dialog').getByRole('progressbar')).toHaveAttribute(
+    'aria-valuemax',
+    '3',
+  );
+  const completion = bPage.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/workspaces/${slug}/onboarding/complete`) &&
+      response.request().method() === 'POST',
+  );
   await bPage.getByTestId('onboarding-skip').click();
+  const completed = await completion;
+  expect(completed.ok()).toBe(true);
+  expect(await completed.json()).toMatchObject({ onboardingCompletedAt: expect.any(String) });
 
   // Step3: 웰컴 — 시작하기로 닫기.
   await expect(bPage.getByTestId('onboarding-step-welcome')).toBeVisible();
+  await expect(bPage.getByTestId('onboarding-step-welcome')).toContainText('환영합니다!');
   await bPage.getByTestId('onboarding-done').click();
 
   // 온보딩 모달이 닫히고 채널 화면으로 진입.

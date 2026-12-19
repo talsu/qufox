@@ -130,12 +130,12 @@ export const PresignedPostSchema = z.object({
   // POST: 폼 action URL. PUT: 직접 PUT 대상 URL.
   url: z.string(),
   // POST 일 때만: 폼 hidden 필드(key, policy, signature 등). PUT 이면 {}.
-  fields: z.record(z.string()).default({}),
+  fields: z.record(z.string(), z.string()).default({}),
 });
 export type PresignedPost = z.infer<typeof PresignedPostSchema>;
 
 export const UploadSessionSchema = z.object({
-  sessionId: z.string().uuid(),
+  sessionId: z.guid(),
   storageKey: z.string(),
   expiresAt: z.string().datetime(),
   upload: PresignedPostSchema,
@@ -149,7 +149,7 @@ export type UploadUrlResponse = z.infer<typeof UploadUrlResponseSchema>;
 
 // ── FR-AM-03: POST .../attachments/complete ─────────────────────────────────
 export const CompleteSessionItemSchema = z.object({
-  sessionId: z.string().uuid(),
+  sessionId: z.guid(),
   width: z.number().int().positive().max(100_000).optional(),
   height: z.number().int().positive().max(100_000).optional(),
   duration: z.number().nonnegative().max(86_400).optional(),
@@ -163,8 +163,8 @@ export const CompleteUploadRequestSchema = z
   .object({
     // messageId | targetChannelId 택1 필수. messageId 면 기존 메시지에 첨부 링크,
     // targetChannelId 면 곧 보낼 메시지용 pre-link(SendMessage 의 attachmentIds 로 참조).
-    messageId: z.string().uuid().optional(),
-    targetChannelId: z.string().uuid().optional(),
+    messageId: z.guid().optional(),
+    targetChannelId: z.guid().optional(),
     sessions: z.array(CompleteSessionItemSchema).min(1).max(ATTACHMENT_MAX_PER_MESSAGE),
   })
   .refine((b) => (b.messageId ? 1 : 0) + (b.targetChannelId ? 1 : 0) === 1, {

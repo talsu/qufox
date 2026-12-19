@@ -6,6 +6,9 @@ on:
 
 jobs:
   gitleaks:
+    permissions:
+      contents: read
+      pull-requests: read
     name: gitleaks
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -19,6 +22,7 @@ jobs:
           # actual value in the log so a leaked secret doesn't leak
           # twice (once in the repo, once in CI output).
           GITLEAKS_CONFIG: .gitleaks.toml
-          GITLEAKS_ENABLE_COMMENTS: 'true'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
           GITLEAKS_ENABLE_SUMMARY: 'true'
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'

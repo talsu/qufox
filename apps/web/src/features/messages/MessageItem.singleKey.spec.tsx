@@ -9,7 +9,7 @@
  * 검증한다. 기존 정적 렌더 spec(threadChip)과 달리 인터랙션이 필요해 jsdom +
  * testing-library 를 쓴다.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
@@ -60,16 +60,16 @@ function makeMsg(overrides: Partial<MessageDto> = {}): MessageDto {
 }
 
 interface Handlers {
-  onEditSave?: ReturnType<typeof vi.fn>;
-  onDelete?: ReturnType<typeof vi.fn>;
-  onToggleReaction?: ReturnType<typeof vi.fn>;
-  onOpenThread?: ReturnType<typeof vi.fn>;
-  onPin?: ReturnType<typeof vi.fn>;
-  onUnpin?: ReturnType<typeof vi.fn>;
-  onToggleSave?: ReturnType<typeof vi.fn>;
-  onSetReminder?: ReturnType<typeof vi.fn>;
-  onRovingMove?: ReturnType<typeof vi.fn>;
-  onRowFocus?: ReturnType<typeof vi.fn>;
+  onEditSave?: Mock<(...args: unknown[]) => void>;
+  onDelete?: Mock<(...args: unknown[]) => void>;
+  onToggleReaction?: Mock<(...args: unknown[]) => void>;
+  onOpenThread?: Mock<(...args: unknown[]) => void>;
+  onPin?: Mock<(...args: unknown[]) => void>;
+  onUnpin?: Mock<(...args: unknown[]) => void>;
+  onToggleSave?: Mock<(...args: unknown[]) => void>;
+  onSetReminder?: Mock<(...args: unknown[]) => void>;
+  onRovingMove?: Mock<(...args: unknown[]) => void>;
+  onRowFocus?: Mock<(...args: unknown[]) => void>;
 }
 
 function renderItem(opts: {

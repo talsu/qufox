@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -8,7 +9,7 @@ test.setTimeout(60_000);
 test('dark mode toggle + reload persistence', async ({ page, request }) => {
   const stamp = Date.now();
   const slug = `dm-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dm-${stamp}@qufox.dev`, username: `dm${stamp}`, password: PW },
   });

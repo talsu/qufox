@@ -1,3 +1,5 @@
+import { signupDesktop } from '../shell/_desktop';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -5,12 +7,15 @@ const API = 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(60_000);
-test('MEMBER does not see the channel create panel and cannot POST via API', async ({ page, request }) => {
+test('MEMBER does not see the channel create panel and cannot POST via API', async ({
+  page,
+  request,
+}) => {
   const stamp = Date.now();
   const slug = `ch-pm-${stamp.toString(36)}`;
 
   // Owner setup via API
-  const ownerSignup = await request.post(`${API}/auth/signup`, {
+  const ownerSignup = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: {
       email: `chpm-own-${stamp}@qufox.dev`,
@@ -33,16 +38,13 @@ test('MEMBER does not see the channel create panel and cannot POST via API', asy
   // Member signs up via UI + accepts invite
   const memberEmail = `chpm-mem-${stamp}@qufox.dev`;
   const memberUsername = `chpmmem${stamp}`;
-  await page.goto('/signup');
-  await page.getByTestId('signup-email').fill(memberEmail);
-  await page.getByTestId('signup-username').fill(memberUsername);
-  await page.getByTestId('signup-password').fill(PW);
-  await page.getByTestId('signup-submit').click();
-  await expect(page.getByTestId('home-username')).toHaveText(memberUsername);
+  await signupDesktop(page, memberEmail, memberUsername);
   await page.goto(`/invite/${code}`);
   await page.getByTestId('invite-accept').click();
   await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
 
+  await expect(page.getByTestId('channel-general')).toBeVisible();
+  await expect(page.getByTestId('channel-default-add')).toHaveCount(0);
   // MEMBER sees no channel-create panel
   await expect(page.getByTestId('channel-create-panel')).toHaveCount(0);
 

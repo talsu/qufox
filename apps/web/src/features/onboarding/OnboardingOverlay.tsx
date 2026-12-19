@@ -27,9 +27,11 @@ type Phase = 'rules' | 'interests' | 'welcome' | 'closed';
 export function OnboardingOverlay({
   slug,
   state,
+  onWelcomePending,
 }: {
   slug: string;
   state: OnboardingStateResponse;
+  onWelcomePending?: (pending: boolean) => void;
 }): JSX.Element | null {
   const acceptRules = useAcceptRules(slug);
   const complete = useCompleteOnboarding(slug);
@@ -92,9 +94,21 @@ export function OnboardingOverlay({
   }
 
   async function finishInterests(answers: OnboardingAnswer[]): Promise<void> {
-    await complete.mutateAsync({ answers });
+    // 완료 캐시가 먼저 갱신돼도 이번 세션의 웰컴 단계는 닫을 때까지 유지한다.
+    if (state.welcome) onWelcomePending?.(true);
+    try {
+      await complete.mutateAsync({ answers });
+    } catch (error) {
+      onWelcomePending?.(false);
+      throw error;
+    }
     if (state.welcome != null) setPhase('welcome');
     else setPhase('closed');
+  }
+
+  function closeWelcome(): void {
+    setPhase('closed');
+    onWelcomePending?.(false);
   }
 
   return (
@@ -102,7 +116,7 @@ export function OnboardingOverlay({
       open
       // 규칙/관심사 단계는 닫기를 막는다(block). 웰컴 단계만 허용.
       onOpenChange={(open) => {
-        if (!open && phase === 'welcome') setPhase('closed');
+        if (!open && phase === 'welcome') closeWelcome();
       }}
       title="워크스페이스 온보딩"
       description={blockReason}
@@ -138,7 +152,7 @@ export function OnboardingOverlay({
           onSkip={() => void finishInterests([])}
         />
       ) : phase === 'welcome' && state.welcome ? (
-        <StepWelcome ref={stepRootRef} welcome={state.welcome} onDone={() => setPhase('closed')} />
+        <StepWelcome ref={stepRootRef} welcome={state.welcome} onDone={closeWelcome} />
       ) : null}
     </Dialog>
   );
@@ -157,6 +171,7 @@ export function OnboardingOverlayGate({
   state: OnboardingStateResponse | undefined;
   show: boolean;
 }): JSX.Element | null {
-  if (!show || !state) return null;
-  return <OnboardingOverlay slug={slug} state={state} />;
+  const [welcomePending, setWelcomePending] = useState(false);
+  if (!state || (!show && !(welcomePending && state.welcome))) return null;
+  return <OnboardingOverlay slug={slug} state={state} onWelcomePending={setWelcomePending} />;
 }

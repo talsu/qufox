@@ -91,6 +91,8 @@ test('deleting my message requires the in-place 2-step confirm', async ({ browse
   const context = await browser.newContext({ viewport: MOBILE_VIEWPORT_PRO, hasTouch: true });
   const page = await context.newPage();
   await loginUI(page, `msda-${stamp}@qufox.dev`, slug);
+  // 첫 이력 조회가 끝난 빈 채널에서 전송해 초기 목록 로드와 경합하지 않는다.
+  await expect(page.getByTestId('mobile-channel-empty')).toBeVisible();
   await page.getByTestId('mobile-msg-input').fill('삭제 2-step 대상');
   await page.getByTestId('mobile-composer-send').click();
 

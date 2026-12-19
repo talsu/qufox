@@ -41,7 +41,10 @@ function inInput(target: EventTarget | null): boolean {
  */
 export function useGlobalShortcuts(): void {
   const navigate = useNavigate();
-  const { slug, channelName } = useParams<{ slug: string; channelName?: string }>();
+  const { slug, channelName: namedChannel, '*': rest } = useParams();
+  // DesktopShell uses /w/:slug/*; a bare /settings is not a channel.
+  const [first, second] = (rest ?? '').split('/').filter(Boolean);
+  const channelName = namedChannel ?? (first === 'settings' && !second ? undefined : first);
   const setOpenModal = useUI((s) => s.setOpenModal);
   const openModal = useUI((s) => s.openModal);
   // S31 (FR-S12): Ctrl/Cmd+F → 현재 채널 in: 프리필 검색 패널.

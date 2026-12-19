@@ -102,7 +102,9 @@ export const ORIGIN = 'http://localhost:45173';
 // workspaces/realtime 헬퍼는 갱신했으나 messages 헬퍼를 누락한 회귀 수정).
 let helperPrisma: PrismaService | undefined;
 
-export async function setupMsgIntEnv(): Promise<MsgIntEnv> {
+export async function setupMsgIntEnv(
+  options: { connectionLimit?: number } = {},
+): Promise<MsgIntEnv> {
   process.env.TESTCONTAINERS_RYUK_DISABLED = 'true';
   const redis = await new GenericContainer('redis:7-alpine').withExposedPorts(6379).start();
   const pg = await new GenericContainer('postgres:16-alpine')
@@ -115,7 +117,9 @@ export async function setupMsgIntEnv(): Promise<MsgIntEnv> {
     .start();
 
   const databaseUrl = `postgresql://qufox:qufox@${pg.getHost()}:${pg.getMappedPort(5432)}/qufox_msg_int?schema=public`;
-  process.env.DATABASE_URL = databaseUrl;
+  process.env.DATABASE_URL = options.connectionLimit
+    ? `${databaseUrl}&connection_limit=${options.connectionLimit}`
+    : databaseUrl;
   process.env.REDIS_URL = `redis://${redis.getHost()}:${redis.getMappedPort(6379)}`;
   process.env.JWT_ACCESS_SECRET = 'integration-test-secret-at-least-32-characters';
   process.env.JWT_ISSUER = 'qufox';

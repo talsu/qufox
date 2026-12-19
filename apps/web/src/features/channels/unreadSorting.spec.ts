@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { paginateUnreads, sortUnreadsView } from './unreadsView';
+import { paginateUnreads, sortUnreadsView } from './unreadSorting';
 import type { UnreadChannelSummary } from './useUnread';
 
 beforeEach(() => {

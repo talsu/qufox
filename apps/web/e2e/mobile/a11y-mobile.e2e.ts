@@ -168,6 +168,8 @@ test('axe sweep — you tab / workspace settings fullscreen', async ({ browser, 
   await page.waitForURL(new RegExp(`/w/${slug}/settings$`));
   await expect(page.getByTestId('mobile-ws-settings')).toBeVisible();
   await expect(page.getByTestId('ws-settings-tab-general')).toBeVisible();
+  // qf-modal-in 도중에는 배경과 혼합된 중간색이 axe 대비 측정에 쓰인다.
+  await expect(page.getByTestId('workspace-settings-overlay')).toHaveCSS('opacity', '1');
   await scanSurface(page, 'ws-settings');
 
   await context.close();

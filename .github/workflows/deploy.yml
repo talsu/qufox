@@ -16,6 +16,10 @@ on:
       - 'docs/**'
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+  actions: read
+
 concurrency:
   group: deploy-main
   cancel-in-progress: false
@@ -24,7 +28,25 @@ env:
   IMAGE_PREFIX: ghcr.io/talsu/qufox # → /api, /web
 
 jobs:
+  gate:
+    if: github.repository == 'talsu/qufox' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # Parallel checks: Chromium 65 min, integration 60 min. Allow 15 min
+    # for queueing and another 5 for checkout, API requests and cleanup.
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require successful main push runs (also for manual dispatch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WAIT_SECONDS: '4800'
+        run: python3 .github/workflows/deploy_gate.py
+
   build:
+    needs: [gate]
     strategy:
       fail-fast: true
       matrix:
@@ -35,6 +57,12 @@ jobs:
     runs-on: ${{ matrix.target.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Recheck main and required jobs before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/deploy_gate.py
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -67,12 +95,19 @@ jobs:
           if-no-files-found: error
 
   merge-deploy:
-    needs: [build]
+    needs: [gate, build]
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write # k8s/ 태그 갱신 커밋을 main에 push
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Recheck main and required jobs before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/deploy_gate.py
       - id: sha
         run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -94,11 +129,21 @@ jobs:
           for svc in api web; do
             IMG="${IMAGE_PREFIX}/${svc}"
             # download-artifact keeps each artifact in its own dir: digest-<svc>-<arch>/<digest>
-            refs=$(for f in /tmp/digests/digest-${svc}-*/*; do echo "${IMG}@sha256:$(basename "$f")"; done)
-            echo "== ${IMG}:${NEW} from: ${refs}"
-            docker buildx imagetools create -t "${IMG}:${NEW}" -t "${IMG}:latest" ${refs}
+            refs=()
+            for arch in amd64 arm64; do
+              files=(/tmp/digests/"digest-${svc}-${arch}"/*)
+              digest=${files[0]##*/}
+              [[ ${#files[@]} == 1 && $digest =~ ^[a-f0-9]{64}$ ]] || exit 1
+              refs+=("${IMG}@sha256:${digest}")
+            done
+            docker buildx imagetools create -t "${IMG}:${NEW}" -t "${IMG}:latest" "${refs[@]}"
             docker buildx imagetools inspect "${IMG}:${NEW}"
           done
+
+      - name: Verify main has not advanced during manifest creation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/workflows/deploy_gate.py
 
       - name: Bump k8s image tags & commit (git-driven deploy)
         run: |
@@ -112,4 +157,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add k8s/10-api.yaml k8s/20-web.yaml
           git commit -m "chore(k8s): deploy ${NEW} [skip ci]"
-          git push
+          # Detached checkout: never rebase an old image bump onto newer source.
+          git push origin HEAD:refs/heads/main

@@ -47,7 +47,7 @@ export type QuestionType = z.infer<typeof QuestionTypeSchema>;
 // ----- 규칙(WorkspaceRule) ----------------------------------------------------
 
 export const WorkspaceRuleSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   position: z.number().int().nonnegative(),
   title: z.string().min(1).max(RULE_TITLE_MAX),
   description: z.string().max(RULE_DESCRIPTION_MAX).nullable(),
@@ -63,13 +63,13 @@ export type WorkspaceRule = z.infer<typeof WorkspaceRuleSchema>;
 export const QuestionOptionSchema = z.object({
   id: z.string().min(1).max(64),
   label: z.string().min(1).max(OPTION_LABEL_MAX),
-  channelIds: z.array(z.string().uuid()).max(50).default([]),
-  roleId: z.string().uuid().nullable().optional(),
+  channelIds: z.array(z.guid()).max(50).default([]),
+  roleId: z.guid().nullable().optional(),
 });
 export type QuestionOption = z.infer<typeof QuestionOptionSchema>;
 
 export const OnboardingQuestionSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   position: z.number().int().nonnegative(),
   type: QuestionTypeSchema,
   isRequired: z.boolean(),
@@ -81,7 +81,7 @@ export type OnboardingQuestion = z.infer<typeof OnboardingQuestionSchema>;
 // ----- 웰컴(WorkspaceWelcome) -------------------------------------------------
 
 export const WorkspaceWelcomeSchema = z.object({
-  welcomeChannelId: z.string().uuid().nullable(),
+  welcomeChannelId: z.guid().nullable(),
   message: z.string().max(WELCOME_MESSAGE_MAX).nullable(),
   todos: z.array(z.string().min(1).max(WELCOME_TODO_MAX)).max(WORKSPACE_WELCOME_TODOS_MAX),
 });
@@ -111,7 +111,7 @@ export type OnboardingStateResponse = z.infer<typeof OnboardingStateResponseSche
  * '건너뛰기'는 빈 answers 배열로 표현한다(채널/역할 미실행 · 기본 채널만).
  */
 export const OnboardingAnswerSchema = z.object({
-  questionId: z.string().uuid(),
+  questionId: z.guid(),
   optionIds: z.array(z.string().min(1).max(64)).max(ONBOARDING_OPTIONS_MAX).default([]),
   text: z.string().max(ONBOARDING_SHORT_TEXT_MAX).nullable().optional(),
 });
@@ -147,7 +147,7 @@ export type UpsertWorkspaceRuleRequest = z.infer<typeof UpsertWorkspaceRuleReque
 
 export const ReorderRulesRequestSchema = z.object({
   // 새 순서대로 나열한 규칙 id 전체. 서버가 position 을 0..n-1 로 재배치한다.
-  ruleIds: z.array(z.string().uuid()).min(1).max(WORKSPACE_RULES_MAX),
+  ruleIds: z.array(z.guid()).min(1).max(WORKSPACE_RULES_MAX),
 });
 export type ReorderRulesRequest = z.infer<typeof ReorderRulesRequestSchema>;
 
@@ -161,7 +161,7 @@ export const UpsertQuestionRequestSchema = z.object({
 export type UpsertQuestionRequest = z.infer<typeof UpsertQuestionRequestSchema>;
 
 export const UpsertWelcomeRequestSchema = z.object({
-  welcomeChannelId: z.string().uuid().nullable().optional(),
+  welcomeChannelId: z.guid().nullable().optional(),
   message: z.string().max(WELCOME_MESSAGE_MAX).nullable().optional(),
   todos: z
     .array(z.string().min(1).max(WELCOME_TODO_MAX))

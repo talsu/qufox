@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -8,12 +9,12 @@ test.setTimeout(60_000);
 
 test('POST /workspaces/:id/join is idempotent + PRIVATE rejected 403', async ({ request }) => {
   const stamp = Date.now();
-  const owner = await request.post(`${API}/auth/signup`, {
+  const owner = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `pj-o-${stamp}@qufox.dev`, username: `pjo${stamp}`, password: PW },
   });
   const ownerToken = ((await owner.json()) as { accessToken: string }).accessToken;
-  const visitor = await request.post(`${API}/auth/signup`, {
+  const visitor = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `pj-v-${stamp}@qufox.dev`, username: `pjv${stamp}`, password: PW },
   });

@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -8,12 +9,12 @@ test.setTimeout(60_000);
 
 test('unblock removes the BLOCKED row', async ({ request }) => {
   const stamp = Date.now();
-  const a = await request.post(`${API}/auth/signup`, {
+  const a = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `frub-a-${stamp}@qufox.dev`, username: `fruba${stamp}`, password: PW },
   });
   const aBody = (await a.json()) as { accessToken: string; user: { id: string } };
-  const b = await request.post(`${API}/auth/signup`, {
+  const b = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `frub-b-${stamp}@qufox.dev`, username: `frubb${stamp}`, password: PW },
   });

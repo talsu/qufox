@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { verifyEmail } from './verify-email';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
 
@@ -12,9 +13,15 @@ test('signup → home → reload keeps session → logout → redirect', async (
   await page.getByTestId('signup-username').fill(username);
   await page.getByTestId('signup-password').fill(PW);
   await page.getByTestId('signup-submit').click();
+  // A premature confirmation must not unlock the app.
+  await page.getByRole('button', { name: '이미 인증했어요' }).click();
+  await expect(page.getByText(/아직 인증이 확인되지 않았습니다/)).toBeVisible();
+  await verifyEmail(page, email);
 
   await expect(page.getByTestId('home-username')).toHaveText(username);
-  await expect(page.getByTestId('api-status')).toContainText(/API (OK|DOWN)/);
+  const health = await page.request.get('http://localhost:43001/healthz');
+  await expect(health).toBeOK();
+  expect(await health.json()).toMatchObject({ status: 'ok' });
 
   // Reload — AuthProvider should call /auth/refresh and restore the session.
   await page.reload();

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Multi-stage build for @qufox/web: vite build → nginx:alpine serves static assets.
-FROM node:20.9.0-alpine AS deps
+FROM node:22.19.0-alpine AS deps
 WORKDIR /repo
 RUN apk add --no-cache libc6-compat \
  && corepack enable \

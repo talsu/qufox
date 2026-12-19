@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -21,7 +22,7 @@ test('polish: composer textarea grows with content + caps + shrinks (R4-composer
 }) => {
   const stamp = Date.now();
   const slug = `polag-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `polag-${stamp}@qufox.dev`, username: `polag${stamp}`, password: PW },
   });
@@ -36,7 +37,7 @@ test('polish: composer textarea grows with content + caps + shrinks (R4-composer
     data: { name: 'general', type: 'TEXT' },
   });
 
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(`polag-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();

@@ -101,7 +101,7 @@ export type TwoFactorStatus = z.infer<typeof TwoFactorStatusSchema>;
 
 // ── 세션 관리 ────────────────────────────────────────────────────────────────
 export const SessionSummarySchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   // userAgent 파싱 결과(브라우저/OS 요약) 또는 raw. null = 미상.
   deviceName: z.string().nullable(),
   ip: z.string().nullable(),

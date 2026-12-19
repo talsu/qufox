@@ -32,6 +32,24 @@ export function Dialog({
           // 출력하지 않아 AT 가 모달 경계를 인식하지 못한다. 비시각 속성이므로 모든
           // 모달에 안전하게 명시한다(focus trap 은 Radix 가 이미 처리).
           aria-modal="true"
+          // A newly mounted layer may not yet have Radix's document handler.
+          // Only handle an unconsumed Escape from this dialog, never a portal
+          // or nested widget, and keep it away from global read shortcuts.
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing)
+              return;
+            const target = event.target;
+            if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+            if (
+              target.closest(
+                '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+              ) !== event.currentTarget
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            onOpenChange(false);
+          }}
           // S63 fix-forward (a11y HIGH-1): 파괴적 확인은 alertdialog 역할로 노출한다.
           // alertDialog=false 면 role 을 *전혀 전달하지 않아* Radix 기본 role="dialog" 를
           // 보존한다(role={undefined} 를 명시 전달하면 Radix 기본값을 덮어써 누락된다).

@@ -1,12 +1,10 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { Icon, Avatar } from '../../design-system/primitives';
 import { cn } from '../../lib/cn';
-import { useMyWorkspaces } from '../workspaces/useWorkspaces';
+import { useOpenActivity } from './useOpenActivity';
 import {
   useActivityList,
   useActivityUnread,
-  useMarkActivityRead,
   useMarkAllActivityRead,
   type ActivityFilter,
   type ActivityRow,
@@ -22,25 +20,8 @@ export function ActivityPage(): JSX.Element {
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const { data, isLoading } = useActivityList(filter);
   const { data: unread } = useActivityUnread();
-  const markRead = useMarkActivityRead();
+  const open = useOpenActivity();
   const markAll = useMarkAllActivityRead();
-  const { data: mine } = useMyWorkspaces();
-  const navigate = useNavigate();
-
-  const slugById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const w of mine?.workspaces ?? []) m.set(w.id, w.slug);
-    return m;
-  }, [mine]);
-
-  const open = (row: ActivityRow): void => {
-    markRead.mutate(row.activityKey);
-    const slug = slugById.get(row.workspaceId);
-    if (!slug) return;
-    // Channel name not available here — route to workspace; the Shell
-    // loads the channel list and we highlight the message via query.
-    navigate(`/w/${slug}?msg=${row.messageId}`);
-  };
 
   const items = data?.items ?? [];
 

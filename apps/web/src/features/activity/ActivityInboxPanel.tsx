@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, Avatar } from '../../design-system/primitives';
 import { cn } from '../../lib/cn';
-import { useNotifications } from '../../stores/notification-store';
-import { useMyWorkspaces } from '../workspaces/useWorkspaces';
+import { useOpenActivity } from './useOpenActivity';
 import {
   useActivityInbox,
   useActivityUnread,
-  useMarkActivityRead,
   useMarkAllActivityRead,
   type ActivityRow,
 } from './useActivity';
 import { useDelayedLoading } from './useDelayedLoading';
 import { INBOX_TABS, type InboxTab, tabToFilter, emptyCopyForTab } from './inboxTabs';
-import { resolveActivityClick, ACTIVITY_TOAST, type ActivityClickChannel } from './activityClick';
 
 /**
  * S47 (FR-MN-13): Activity Inbox 패널.
@@ -39,12 +34,8 @@ export function ActivityInboxPanel(): JSX.Element {
   const filter = tabToFilter(tab);
   const query = useActivityInbox(filter);
   const { data: unread } = useActivityUnread();
-  const markRead = useMarkActivityRead();
+  const open = useOpenActivity();
   const markAll = useMarkAllActivityRead();
-  const { data: mine } = useMyWorkspaces();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  const pushToast = useNotifications((s) => s.push);
 
   const showSkeleton = useDelayedLoading(query.isLoading);
 
@@ -56,74 +47,7 @@ export function ActivityInboxPanel(): JSX.Element {
     dms: null,
   });
 
-  const slugById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const w of mine?.workspaces ?? []) m.set(w.id, w.slug);
-    return m;
-  }, [mine]);
-
   const items = useMemo(() => (query.data?.pages ?? []).flatMap((p) => p.items), [query.data]);
-
-  /**
-   * 채널 접근성 조회 — 채널 목록 캐시에 존재하면 accessible, 없으면 undefined
-   * (삭제/미가시 → channel-not-found). no-access 분기는 서버 응답 기반이라 현재
-   * 캐시로는 삭제와 구분하지 못해 보수적으로 not-found 로 수렴한다(클릭 fallback
-   * 토스트는 두 경로 모두 패널을 유지하므로 UX 안전 — resolveActivityClick 단위
-   * 검증은 양쪽을 모두 커버).
-   */
-  const lookupChannel = useCallback(
-    (workspaceId: string, channelId: string): ActivityClickChannel | undefined => {
-      const channels = qc.getQueryData<{
-        categories: Array<{ channels: Array<{ id: string }> }>;
-        uncategorized: Array<{ id: string }>;
-      }>(['workspaces', workspaceId, 'channels']);
-      if (!channels) return undefined;
-      const all = [
-        ...(channels.uncategorized ?? []),
-        ...(channels.categories?.flatMap((c) => c.channels) ?? []),
-      ];
-      return all.some((c) => c.id === channelId) ? { accessible: true } : undefined;
-    },
-    [qc],
-  );
-
-  const open = useCallback(
-    (row: ActivityRow): void => {
-      markRead.mutate(row.activityKey);
-      const action = resolveActivityClick(
-        row,
-        row.workspaceId && row.channelId
-          ? lookupChannel(row.workspaceId, row.channelId)
-          : undefined,
-      );
-      switch (action.type) {
-        case 'channel-not-found':
-          pushToast({ variant: 'warning', title: ACTIVITY_TOAST.channelNotFound, ttlMs: 4000 });
-          return; // 패널 유지.
-        case 'no-access':
-          pushToast({ variant: 'warning', title: ACTIVITY_TOAST.noAccess, ttlMs: 4000 });
-          return; // 패널 유지.
-        case 'noop':
-          return;
-        case 'dm-open':
-          // MAJOR-4: DM 은 워크스페이스 점프가 아니라 DM 라우트로(global DM 포함).
-          navigate(`/dm/${encodeURIComponent(action.otherUserId)}`);
-          return;
-        case 'thread-jump':
-        case 'message-jump': {
-          const slug = slugById.get(action.workspaceId);
-          if (!slug) return;
-          // D07 jump 가드 재사용: ?msg= 로 점프하면 MessageColumn 이 around 로드 +
-          // 2초 하이라이트를 적용한다. 스레드 답글은 thread 파라미터로 패널 오픈을
-          // 신호한다(채널 이동 → Thread Panel → 스크롤 → 2초 하이라이트).
-          const threadParam = action.type === 'thread-jump' ? '&thread=1' : '';
-          navigate(`/w/${slug}?msg=${encodeURIComponent(action.messageId)}${threadParam}`);
-          return;
-        }
-      }
-    },
-    [markRead, lookupChannel, pushToast, slugById, navigate],
-  );
 
   // 무한스크롤: 센티넬이 보이면 다음 페이지 로드.
   const sentinelRef = useRef<HTMLDivElement | null>(null);

@@ -1,3 +1,6 @@
+import { inviteAndJoin } from '../mobile/_helpers';
+import { becomeFriends } from './_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -10,12 +13,12 @@ test('DM message surfaces in recipient /dms list', async ({ request }) => {
   const stamp = Date.now();
   const slug = `dmn-${stamp.toString(36)}`;
 
-  const a = await request.post(`${API}/auth/signup`, {
+  const a = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dmn-a-${stamp}@qufox.dev`, username: `dmna${stamp}`, password: PW },
   });
   const aBody = (await a.json()) as { accessToken: string; user: { id: string } };
-  const b = await request.post(`${API}/auth/signup`, {
+  const b = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dmn-b-${stamp}@qufox.dev`, username: `dmnb${stamp}`, password: PW },
   });
@@ -25,25 +28,29 @@ test('DM message surfaces in recipient /dms list', async ({ request }) => {
     headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
     data: { name: 'DMN', slug },
   });
+  await expect(ws).toBeOK();
   const wsId = ((await ws.json()) as { id: string }).id;
-  const inv = await request.post(`${API}/workspaces/${wsId}/invites`, {
-    headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
-    data: {},
-  });
-  const invCode = ((await inv.json()) as { code: string }).code;
-  await request.post(`${API}/invites/${invCode}/accept`, {
-    headers: { authorization: `Bearer ${bBody.accessToken}`, origin: ORIGIN },
-  });
+  await inviteAndJoin(request, aBody.accessToken, wsId, bBody.accessToken);
+  await becomeFriends(request, aBody.accessToken, bBody.accessToken, `dmnb${stamp}`);
+
   const dm = await request.post(`${API}/me/dms`, {
     headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
     data: { userId: bBody.user.id },
   });
+  await expect(dm).toBeOK();
   const dmCh = (await dm.json()) as { channelId: string };
 
-  await request.post(`${API}/workspaces/${wsId}/channels/${dmCh.channelId}/messages`, {
-    headers: { authorization: `Bearer ${aBody.accessToken}`, origin: ORIGIN },
-    data: { idempotencyKey: `dmn-${stamp}`, content: 'ping via dm' },
+  const nonce = crypto.randomUUID();
+  const sent = await request.post(`${API}/me/dms/${dmCh.channelId}/messages`, {
+    headers: {
+      authorization: `Bearer ${aBody.accessToken}`,
+      origin: ORIGIN,
+      'idempotency-key': nonce,
+    },
+    data: { nonce, content: 'ping via dm' },
   });
+
+  await expect(sent).toBeOK();
 
   // B should see the DM in their list with unread = 1.
   const list = await request.get(`${API}/me/dms`, {

@@ -19,8 +19,8 @@ export type SaveStatus = z.infer<typeof SaveStatusSchema>;
 // author + channel 컨텍스트. 원본이 soft-delete/삭제됐으면 messageDeletedAt 이 채워지고
 // excerpt 는 '[삭제된 메시지]' 로 마스킹된다.
 export const SavedMessageDtoSchema = z.object({
-  id: z.string().uuid(),
-  messageId: z.string().uuid(),
+  id: z.guid(),
+  messageId: z.guid(),
   status: SaveStatusSchema,
   savedAt: z.string().datetime(),
   // 원본 메시지 soft-delete 시각(비정규화). null = 원본 살아 있음.
@@ -28,9 +28,9 @@ export const SavedMessageDtoSchema = z.object({
   // 원본 메시지 요약(≤150자). 삭제된 원본은 '[삭제된 메시지]' placeholder.
   excerpt: z.string(),
   // 원본 작성자 id. 삭제 메시지여도 작성자 컨텍스트는 보존(타임라인 식별용).
-  authorId: z.string().uuid(),
+  authorId: z.guid(),
   // 원본 채널 컨텍스트. DM/그룹 DM 은 channelName 이 dedup slug 일 수 있다.
-  channelId: z.string().uuid(),
+  channelId: z.guid(),
   channelName: z.string(),
   // S53 (D10 / FR-PS-09/10/11): 저장 리마인더 메타. 전부 nullable(미설정/미발화/
   // 미스누즈/메모 없음). reminderAt = 예약 발화 시각, reminderFiredAt = 실제 발화
@@ -60,7 +60,7 @@ export type SavedCountResponse = z.infer<typeof SavedCountResponseSchema>;
 // (saved=true 면 저장됨, false 면 해제됨). 낙관적 UI 가 북마크 아이콘을 즉시 갱신한다.
 export const SaveToggleResponseSchema = z.object({
   saved: z.boolean(),
-  savedMessageId: z.string().uuid().nullable(),
+  savedMessageId: z.guid().nullable(),
   status: SaveStatusSchema.nullable(),
 });
 export type SaveToggleResponse = z.infer<typeof SaveToggleResponseSchema>;
@@ -128,7 +128,7 @@ export const SAVED_STATUS_BULK_LIMIT = 200;
 
 // POST /me/saved/status-bulk 요청. 가시 메시지 id 배치(≤200). 본인 스코프로만 조회한다.
 export const SavedStatusBulkRequestSchema = z.object({
-  messageIds: z.array(z.string().uuid()).max(SAVED_STATUS_BULK_LIMIT),
+  messageIds: z.array(z.guid()).max(SAVED_STATUS_BULK_LIMIT),
 });
 export type SavedStatusBulkRequest = z.infer<typeof SavedStatusBulkRequestSchema>;
 
@@ -136,6 +136,6 @@ export type SavedStatusBulkRequest = z.infer<typeof SavedStatusBulkRequestSchema
 // 보관/완료 항목도 북마크 채움) messageId 집합. 요청에 없는 id 나 타인 저장은 포함되지
 // 않는다(본인 스코프 + 교집합).
 export const SavedStatusBulkResponseSchema = z.object({
-  saved: z.array(z.string().uuid()),
+  saved: z.array(z.guid()),
 });
 export type SavedStatusBulkResponse = z.infer<typeof SavedStatusBulkResponseSchema>;

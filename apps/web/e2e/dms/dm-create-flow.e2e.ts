@@ -1,3 +1,6 @@
+import { inviteAndJoin } from '../mobile/_helpers';
+import { becomeFriends } from './_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -17,12 +20,12 @@ test('dm create flow: A searches B, starts DM, sends message, B receives', async
   const aUser = `dma${stamp}`;
   const bUser = `dmb${stamp}`;
 
-  const a = await request.post(`${API}/auth/signup`, {
+  const a = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: aEmail, username: aUser, password: PW },
   });
   const aToken = ((await a.json()) as { accessToken: string }).accessToken;
-  const b = await request.post(`${API}/auth/signup`, {
+  const b = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: bEmail, username: bUser, password: PW },
   });
@@ -32,34 +35,39 @@ test('dm create flow: A searches B, starts DM, sends message, B receives', async
     headers: { authorization: `Bearer ${aToken}`, origin: ORIGIN },
     data: { name: 'DMW', slug },
   });
+  await expect(ws).toBeOK();
   const wsId = ((await ws.json()) as { id: string }).id;
-  const inv = await request.post(`${API}/workspaces/${wsId}/invites`, {
-    headers: { authorization: `Bearer ${aToken}`, origin: ORIGIN },
-    data: {},
-  });
-  const invCode = ((await inv.json()) as { code: string }).code;
-  await request.post(`${API}/invites/${invCode}/accept`, {
-    headers: { authorization: `Bearer ${bBody.accessToken}`, origin: ORIGIN },
-  });
+  await inviteAndJoin(request, aToken, wsId, bBody.accessToken);
+  await becomeFriends(request, aToken, bBody.accessToken, bUser);
 
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(aEmail);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
-  await page.waitForURL(/\/w\//);
+  await expect(page.getByTestId('home-username')).toContainText(aUser);
 
   await page.goto(`/w/${slug}/dm`);
-  await expect(page.getByTestId('dm-list-page')).toBeVisible();
-  await page.getByTestId('dm-new-btn').click();
-  await page.getByTestId('dm-new-search').fill(bUser);
+  await expect(page.getByTestId('dm-shell-root')).toBeVisible();
+  await page.getByTestId('dm-new-trigger').click();
+  await page.getByTestId('dm-new-filter').fill(bUser);
   await page.getByTestId(`dm-new-candidate-${bUser}`).click();
-  await page.waitForURL(new RegExp(`/w/${slug}/dm/${bBody.user.id}`));
+  await page.getByTestId('dm-new-submit').click();
+  await expect(page).toHaveURL(new RegExp(`/dm/${bBody.user.id}$`));
 
   await page.getByTestId('msg-input').fill('hello dm');
-  await page.getByTestId('msg-send').click();
-  await expect(page.getByText('hello dm')).toBeVisible();
+  await page.getByTestId('msg-input').press('Enter');
+  await expect(page.getByTestId(`msg-column-${bUser}`).getByText('hello dm')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const list = await request.get(`${API}/me/dms`, {
+        headers: { authorization: `Bearer ${bBody.accessToken}`, origin: ORIGIN },
+      });
+      await expect(list).toBeOK();
+      return (await list.json()).items;
+    })
+    .toContainEqual(expect.objectContaining({ lastMessagePreview: 'hello dm' }));
 
   await context.close();
 });

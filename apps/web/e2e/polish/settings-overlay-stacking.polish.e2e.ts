@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -21,7 +22,7 @@ test('polish: alert + toast stack above settings overlay (R4-settings-overlay-st
 }) => {
   const stamp = Date.now();
   const slug = `polsos-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `polsos-${stamp}@qufox.dev`, username: `polsos${stamp}`, password: PW },
   });
@@ -33,18 +34,18 @@ test('polish: alert + toast stack above settings overlay (R4-settings-overlay-st
   const wsId = (await ws.json()).id as string;
   await request.post(`${API}/workspaces/${wsId}/channels`, {
     headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
+    data: { name: 'project', type: 'TEXT' },
   });
 
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(`polsos-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(new RegExp(`/w/${slug}`));
-  await page.getByTestId('channel-general').click();
+  await page.getByTestId('channel-project').click();
 
-  await page.getByTestId('channel-general').hover();
-  await page.getByTestId('channel-settings-btn-general').click();
+  await page.getByTestId('channel-project').hover();
+  await page.getByTestId('channel-settings-btn-project').click();
   const overlay = page.getByTestId('channel-settings-overlay');
   await expect(overlay).toBeVisible();
   const overlayZ = await overlay.evaluate((el) => Number(window.getComputedStyle(el).zIndex || 0));

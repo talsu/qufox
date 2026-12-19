@@ -143,8 +143,8 @@ export const PermissionsBitfieldSchema = z
 
 /** S61 (FR-RM01): Role 응답 DTO. permissions 는 string(BigInt as string · ADR-11). */
 export const RoleSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
   name: z.string(),
   colorHex: z.string().nullable(),
   position: z.number().int(),
@@ -220,17 +220,17 @@ export type UpdateRoleRequest = z.infer<typeof UpdateRoleRequestSchema>;
 
 /** S61 (FR-RM01/04): 멤버 역할 부여/회수 바디. */
 export const AssignRoleRequestSchema = z.object({
-  roleId: z.string().uuid(),
-  userId: z.string().uuid(),
+  roleId: z.guid(),
+  userId: z.guid(),
 });
 export type AssignRoleRequest = z.infer<typeof AssignRoleRequestSchema>;
 
 /** S61: MemberRole 응답 DTO. */
 export const MemberRoleSchema = z.object({
-  workspaceMemberWorkspaceId: z.string().uuid(),
-  workspaceMemberUserId: z.string().uuid(),
-  roleId: z.string().uuid(),
+  workspaceMemberWorkspaceId: z.guid(),
+  workspaceMemberUserId: z.guid(),
+  roleId: z.guid(),
   assignedAt: z.string().datetime(),
-  assignedBy: z.string().uuid().nullable(),
+  assignedBy: z.guid().nullable(),
 });
 export type MemberRole = z.infer<typeof MemberRoleSchema>;

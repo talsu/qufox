@@ -71,7 +71,9 @@ export class OutboxHealthIndicator {
     }
 
     const ageSec = await this.lastTickAgeSec();
-    const tickRecent = ageSec === null || ageSec <= STALE_AFTER_SEC;
+    // A zero gauge means no tick, not a recent tick. Preserve deployments
+    // without metrics: missing instrumentation alone cannot prove a stall.
+    const tickRecent = !this.metrics || (ageSec !== null && ageSec <= STALE_AFTER_SEC);
 
     if (backlogStale > 0 && !tickRecent) {
       return {

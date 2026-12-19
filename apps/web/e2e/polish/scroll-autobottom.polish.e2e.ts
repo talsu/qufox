@@ -1,3 +1,5 @@
+import { apiSendMessage } from '../mobile/_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -21,7 +23,7 @@ test('polish: scroll does not jump when the viewer is scrolled up (R1 detector)'
 }) => {
   const stamp = Date.now();
   const slug = `pols-${stamp.toString(36)}`;
-  const owner = await request.post(`${API}/auth/signup`, {
+  const owner = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `pols-o-${stamp}@qufox.dev`, username: `polso${stamp}`, password: PW },
   });
@@ -30,26 +32,17 @@ test('polish: scroll does not jump when the viewer is scrolled up (R1 detector)'
     headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
     data: { name: 'PolishScroll', slug },
   });
-  const wsId = (await ws.json()).id as string;
-  const ch = await request.post(`${API}/workspaces/${wsId}/channels`, {
-    headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const chId = (await ch.json()).id as string;
+  const { id: wsId, defaultChannelId: chId } = (await ws.json()) as {
+    id: string;
+    defaultChannelId: string;
+  };
   for (let i = 0; i < 50; i += 1) {
-    await request.post(`${API}/workspaces/${wsId}/channels/${chId}/messages`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-        origin: ORIGIN,
-        'idempotency-key': crypto.randomUUID(),
-      },
-      data: { content: `seed-${i}` },
-    });
+    await apiSendMessage(request, ownerToken, wsId, chId, `seed-${i}`);
   }
 
   const ctxB = await browser.newContext();
   const pageB = await ctxB.newPage();
-  await pageB.goto('/login');
+  await pageB.goto('/login', { waitUntil: 'networkidle' });
   await pageB.getByTestId('login-email').fill(`pols-o-${stamp}@qufox.dev`);
   await pageB.getByTestId('login-password').fill(PW);
   await pageB.getByTestId('login-submit').click();
@@ -58,26 +51,28 @@ test('polish: scroll does not jump when the viewer is scrolled up (R1 detector)'
 
   const scrollable = pageB.getByTestId('msg-list');
   await expect(scrollable).toBeVisible();
+  await expect(scrollable.getByText('seed-49', { exact: true })).toBeVisible();
+  await expect.poll(() => scrollable.evaluate((el) => el.scrollTop)).toBeGreaterThan(80);
   // Scroll up substantially.
   await scrollable.evaluate((el) => {
     el.scrollTop = 0;
   });
+  await expect(scrollable.getByText('seed-0', { exact: true })).toBeInViewport();
   const topBefore = await scrollable.evaluate((el) => el.scrollTop);
 
   // Post 3 more via API.
   for (let i = 0; i < 3; i += 1) {
-    await request.post(`${API}/workspaces/${wsId}/channels/${chId}/messages`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-        origin: ORIGIN,
-        'idempotency-key': crypto.randomUUID(),
-      },
-      data: { content: `late-${i}` },
-    });
+    await apiSendMessage(request, ownerToken, wsId, chId, `late-${i}`);
   }
   await pageB.waitForTimeout(1500);
 
   const topAfter = await scrollable.evaluate((el) => el.scrollTop);
   // Allow small drift for layout shifts but NOT a yank to bottom.
   expect(Math.abs(topAfter - topBefore)).toBeLessThan(80);
+  await expect(scrollable.getByText('seed-0', { exact: true })).toBeInViewport();
+  await scrollable.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(scrollable.getByText('late-2', { exact: true })).toBeVisible();
+  await ctxB.close();
 });

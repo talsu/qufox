@@ -20,6 +20,7 @@ test.setTimeout(60_000);
 
 test('banner respects iOS safe-area-inset-top on iPhone 13 (task-042 R0 F7)', async ({ page }) => {
   await page.goto('/login');
+  await expect(page.getByTestId('login-email')).toBeVisible();
 
   // Force offline so the banner mounts.
   await page.evaluate(() => {
@@ -48,6 +49,6 @@ test('banner respects iOS safe-area-inset-top on iPhone 13 (task-042 R0 F7)', as
   const inlinePadding = await banner.evaluate((el) => (el as HTMLElement).style.padding);
   expect(inlinePadding).toContain('safe-area-inset-top');
 
-  // Save the screenshot to test-results/ for human review.
-  await banner.screenshot({ path: 'test-results/banner-ios-safe-area.png' });
+  // Save the screenshot in the configured output directory for human review.
+  await banner.screenshot({ path: test.info().outputPath('banner-ios-safe-area.png') });
 });

@@ -1,3 +1,5 @@
+import { loginDesktop } from './_desktop';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -11,7 +13,7 @@ test('user can flip to DnD from the BottomBar profile menu (task-019-C)', async 
 }) => {
   const stamp = Date.now();
   const slug = `dnd-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dnd-${stamp}@qufox.dev`, username: `dnd${stamp}`, password: PW },
   });
@@ -21,11 +23,7 @@ test('user can flip to DnD from the BottomBar profile menu (task-019-C)', async 
     data: { name: 'DnDWs', slug },
   });
 
-  await page.goto('/login');
-  await page.getByTestId('login-email').fill(`dnd-${stamp}@qufox.dev`);
-  await page.getByTestId('login-password').fill(PW);
-  await page.getByTestId('login-submit').click();
-  await expect(page).toHaveURL(new RegExp(`/w/${slug}`));
+  await loginDesktop(page, `dnd-${stamp}@qufox.dev`, slug);
 
   const trigger = page.getByTestId('presence-status-trigger');
   await expect(trigger).toHaveAttribute('data-presence', 'online');
@@ -37,14 +35,14 @@ test('user can flip to DnD from the BottomBar profile menu (task-019-C)', async 
   await expect(page.getByTestId('home-status')).toHaveText('방해 금지');
 });
 
-test('co-member sees the DnD status via presence.updated broadcast within 2s (task-019-C, reviewer HIGH)', async ({
+test('co-member sees the DnD status via presence:update subscription within 2s (task-019-C, reviewer HIGH)', async ({
   browser,
   request,
 }) => {
   const stamp = Date.now();
   const slug = `dndfan-${stamp.toString(36)}`;
 
-  const owner = await request.post(`${API}/auth/signup`, {
+  const owner = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: {
       email: `dndo-${stamp}@qufox.dev`,
@@ -52,7 +50,10 @@ test('co-member sees the DnD status via presence.updated broadcast within 2s (ta
       password: PW,
     },
   });
-  const ownerToken = (await owner.json()).accessToken as string;
+  const { accessToken: ownerToken, user: ownerUser } = (await owner.json()) as {
+    accessToken: string;
+    user: { id: string };
+  };
   const ownerUsername = `dndo${stamp}`;
 
   const ws = await request.post(`${API}/workspaces`, {
@@ -61,7 +62,7 @@ test('co-member sees the DnD status via presence.updated broadcast within 2s (ta
   });
   const wsId = (await ws.json()).id as string;
 
-  const peer = await request.post(`${API}/auth/signup`, {
+  const peer = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: {
       email: `dndp-${stamp}@qufox.dev`,
@@ -82,37 +83,57 @@ test('co-member sees the DnD status via presence.updated broadcast within 2s (ta
 
   const ownerCtx = await browser.newContext();
   const ownerPage = await ownerCtx.newPage();
-  await ownerPage.goto('/login');
-  await ownerPage.getByTestId('login-email').fill(`dndo-${stamp}@qufox.dev`);
-  await ownerPage.getByTestId('login-password').fill(PW);
-  await ownerPage.getByTestId('login-submit').click();
-  await expect(ownerPage).toHaveURL(new RegExp(`/w/${slug}`));
+  await loginDesktop(ownerPage, `dndo-${stamp}@qufox.dev`, slug);
 
   const peerCtx = await browser.newContext();
   const peerPage = await peerCtx.newPage();
-  await peerPage.goto('/login');
-  await peerPage.getByTestId('login-email').fill(`dndp-${stamp}@qufox.dev`);
-  await peerPage.getByTestId('login-password').fill(PW);
-  await peerPage.getByTestId('login-submit').click();
-  await expect(peerPage).toHaveURL(new RegExp(`/w/${slug}`));
+  // Viewport subscriptions are debounced; wait for the owner snapshot before changing status.
+  let subscribed = false;
+  peerPage.on('websocket', (socket) => {
+    // A quick close/reopen can coalesce into no viewport change. Only a
+    // real unsubscribe invalidates the snapshot we already received.
+    socket.on('framesent', ({ payload }) => {
+      if (
+        typeof payload === 'string' &&
+        payload.includes('presence:unsubscribe') &&
+        payload.includes(ownerUser.id)
+      ) {
+        subscribed = false;
+      }
+    });
+    socket.on('framereceived', ({ payload }) => {
+      if (
+        typeof payload === 'string' &&
+        payload.includes('presence:bulk') &&
+        payload.includes(ownerUser.id)
+      ) {
+        subscribed = true;
+      }
+    });
+  });
+  await loginDesktop(peerPage, `dndp-${stamp}@qufox.dev`, slug);
 
-  // Open the member column if closed.
-  const membersToggle = peerPage.getByTestId('topbar-members-toggle');
-  if (await membersToggle.count()) {
-    const column = peerPage.getByTestId('member-column');
-    if (!(await column.isVisible().catch(() => false))) await membersToggle.click();
-  }
+  const column = peerPage.getByTestId('member-column');
+  const toggle = peerPage.getByTestId('topbar-members-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-pressed')) === 'false') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(column).toBeVisible();
+  const ownerMemberRow = column.locator('[data-presence]').filter({
+    has: peerPage.getByTestId(`member-${ownerUsername}`),
+  });
+  await expect(ownerMemberRow).toHaveAttribute('data-presence', 'online');
+
+  await expect.poll(() => subscribed).toBe(true);
 
   // Owner flips to DnD.
   await ownerPage.getByTestId('presence-status-trigger').click();
-  await ownerPage.getByTestId('presence-set-dnd').click();
+  await Promise.all([
+    ownerPage.getByTestId('presence-set-dnd').click(),
+    expect(ownerMemberRow).toHaveAttribute('data-presence', 'dnd', { timeout: 2000 }),
+  ]);
   await expect(ownerPage.getByTestId('presence-status-trigger')).toHaveAttribute(
     'data-presence',
     'dnd',
   );
-
-  // Peer's member row for owner should flip to data-presence=dnd via
-  // the workspace-scoped presence.updated broadcast.
-  const ownerMemberRow = peerPage.getByTestId(`member-${ownerUsername}`);
-  await expect(ownerMemberRow).toHaveAttribute('data-presence', 'dnd', { timeout: 5000 });
 });

@@ -57,7 +57,7 @@ export type TextNode = z.infer<typeof TextNodeSchema>;
  * 매칭조차 못 해 평문으로 남았다). message.ts 의 TransitionalIdSchema 와
  * 동일 정의 — 순환참조를 피하려 여기서는 인라인.
  */
-const MentionIdSchema = z.string().uuid().or(Cuid2Schema);
+const MentionIdSchema = z.guid().or(Cuid2Schema);
 
 export const MentionUserNodeSchema = z.object({
   type: z.literal('mention_user'),
@@ -179,7 +179,7 @@ export interface BlockquoteNode {
   type: 'blockquote';
   nodes: RichTextNode[];
 }
-export const BlockquoteNodeSchema: z.ZodType<BlockquoteNode, z.ZodTypeDef, unknown> = z.lazy(() =>
+export const BlockquoteNodeSchema: z.ZodType<BlockquoteNode> = z.lazy(() =>
   z.object({
     type: z.literal('blockquote'),
     nodes: z.array(RichTextNodeSchema),
@@ -192,10 +192,10 @@ export interface ListNode {
   indent: number;
   items: ListItem[];
 }
-export const ListItemSchema: z.ZodType<ListItem, z.ZodTypeDef, unknown> = z.lazy(() =>
+export const ListItemSchema: z.ZodType<ListItem> = z.lazy(() =>
   z.object({ nodes: z.array(RichTextNodeSchema) }),
 );
-export const ListNodeSchema: z.ZodType<ListNode, z.ZodTypeDef, unknown> = z.lazy(() =>
+export const ListNodeSchema: z.ZodType<ListNode> = z.lazy(() =>
   z.object({
     type: z.literal('list'),
     ordered: z.boolean(),
@@ -216,7 +216,7 @@ export type RichTextNode =
   | DividerNode
   | InlineNode;
 
-export const RichTextNodeSchema: z.ZodType<RichTextNode, z.ZodTypeDef, unknown> = z.lazy(() =>
+export const RichTextNodeSchema: z.ZodType<RichTextNode> = z.lazy(() =>
   z.union([
     ParagraphNodeSchema,
     HeadingNodeSchema,

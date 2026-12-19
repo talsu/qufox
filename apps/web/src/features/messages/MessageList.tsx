@@ -10,6 +10,7 @@ import {
   type WorkspaceRole,
 } from '@qufox/shared-types';
 import { useAuth } from '../auth/AuthProvider';
+import { DmReadMarker } from '../dms/DmReadMarker';
 import { useMembers, useRoles } from '../workspaces/useWorkspaces';
 import {
   useDeleteMessage,
@@ -1031,6 +1032,10 @@ export function MessageList({
                 if (msgIndex === null) return null;
                 const m = messages[msgIndex];
                 if (!m) return null;
+                const dmReadMarker =
+                  workspaceId === null && history.isSuccess && msgIndex === messages.length - 1 ? (
+                    <DmReadMarker channelId={channelId} message={m} />
+                  ) : null;
                 const prev = msgIndex > 0 ? messages[msgIndex - 1] : null;
                 // S06 (FR-MSG-11): 이전 메시지와 로컬 달력 일이 바뀌는 지점마다
                 // 날짜 구분선을 행 안에 prepend 합니다. 첫 메시지(prev 없음)
@@ -1061,6 +1066,7 @@ export function MessageList({
                       }}
                     >
                       {dayDivider}
+                      {dmReadMarker}
                       {/* S35 (FR-TH-06): broadcast 행은 SYSTEM 타입이지만 클릭 시
                           스레드를 연다 — onOpenThread 를 전달한다. 일반 SYSTEM_*
                           행은 onOpenThread 가 있어도 SystemMessage 가 broadcast
@@ -1118,6 +1124,7 @@ export function MessageList({
                     }}
                   >
                     {dayDivider}
+                    {dmReadMarker}
                     <MessageItem
                       msg={m}
                       isMine={m.authorId === user?.id}

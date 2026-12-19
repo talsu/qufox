@@ -1,3 +1,5 @@
+import { apiSendMessage } from '../mobile/_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -22,7 +24,7 @@ test('polish: thread panel URL reload + channel switch closes (R4-thread-panel-s
 }) => {
   const stamp = Date.now();
   const slug = `poltp-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `poltp-${stamp}@qufox.dev`, username: `poltp${stamp}`, password: PW },
   });
@@ -31,36 +33,18 @@ test('polish: thread panel URL reload + channel switch closes (R4-thread-panel-s
     headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
     data: { name: 'ThreadState', slug },
   });
-  const wsId = (await ws.json()).id as string;
-  const ch1 = await request.post(`${API}/workspaces/${wsId}/channels`, {
-    headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const chId1 = (await ch1.json()).id as string;
+  const { id: wsId, defaultChannelId: chId } = (await ws.json()) as {
+    id: string;
+    defaultChannelId: string;
+  };
   await request.post(`${API}/workspaces/${wsId}/channels`, {
     headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
     data: { name: 'random', type: 'TEXT' },
   });
-  const m = await request.post(`${API}/workspaces/${wsId}/channels/${chId1}/messages`, {
-    headers: {
-      authorization: `Bearer ${token}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    data: { content: 'thread root' },
-  });
-  const msgId = (await m.json()).id as string;
-  // Seed a reply so the thread has content.
-  await request.post(`${API}/workspaces/${wsId}/channels/${chId1}/messages`, {
-    headers: {
-      authorization: `Bearer ${token}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    data: { content: 'first reply', parentMessageId: msgId },
-  });
+  const msgId = await apiSendMessage(request, token, wsId, chId, 'thread root');
+  await apiSendMessage(request, token, wsId, chId, 'first reply', { parentMessageId: msgId });
 
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(`poltp-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
@@ -71,6 +55,8 @@ test('polish: thread panel URL reload + channel switch closes (R4-thread-panel-s
   await page.goto(`/w/${slug}/general?thread=${msgId}`);
   await expect(page.getByTestId('thread-panel')).toBeVisible();
   await expect(page.getByTestId('thread-root')).toBeVisible();
+  await expect(page.getByTestId('thread-root')).toContainText('thread root');
+  await expect(page.getByTestId('thread-panel')).toContainText('first reply');
 
   // Switching channel while thread open → panel closes.
   await page.getByTestId('channel-random').click();
@@ -95,6 +81,7 @@ test('polish: thread panel URL reload + channel switch closes (R4-thread-panel-s
   await threadInput.fill('half-typed reply');
   await page.getByTestId('thread-close').click();
   await expect(page.getByTestId('thread-panel')).toHaveCount(0);
-  await page.goto(`/w/${slug}/general?thread=${msgId}`);
+  // Drafts live in memory: reopen the same root without reloading the app.
+  await page.getByTestId(`thread-open-${msgId}`).click();
   await expect(page.getByTestId('thread-input')).toHaveValue('half-typed reply');
 });

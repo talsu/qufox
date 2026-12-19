@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { OutboxService } from '../../../src/common/outbox/outbox.service';
 import { FRIEND_UNBLOCKED } from '../../../src/friends/friends.service';
+import { MessagesService } from '../../../src/messages/messages.service';
+import type { PrismaService } from '../../../src/prisma/prisma.module';
 import { bearer, makeFriends, setupDmIntEnv, signup, type Actor, type DmIntEnv } from './helpers';
 
 /**
@@ -45,6 +48,49 @@ describe('S17 DM visibleFrom/block/around (int)', () => {
     if (res.status >= 400) throw new Error(`sendDm: ${res.status} ${res.text}`);
     return res.body.message.id as string;
   }
+
+  it.each(['UTC', 'Asia/Seoul', 'America/Los_Angeles'])(
+    'FR-DM-17: visibleFrom is inclusive and private across session time zones (%s)',
+    async (zone) => {
+      const a = await signup(env.baseUrl, 'tzva');
+      const b = await signup(env.baseUrl, 'tzvb');
+      const channelId = await openDm(a, b);
+      const hidden = await sendDm(b, channelId, 'before');
+      const boundary = await sendDm(b, channelId, 'exact');
+      const newer = await sendDm(b, channelId, 'after');
+      const cutoff = new Date('2025-01-01T00:00:00.000Z');
+      for (const [index, id] of [hidden, boundary, newer].entries()) {
+        await env.prisma.message.update({
+          where: { id },
+          data: { createdAt: new Date(cutoff.getTime() + index - 1) },
+        });
+      }
+      await env.prisma.channelPermissionOverride.updateMany({
+        where: { channelId, principalType: 'USER', principalId: a.userId },
+        data: { visibleFrom: cutoff },
+      });
+
+      // Pin the real service reads to this transaction; never change the pool/DB default.
+      await env.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT set_config('TimeZone', ${zone}, true)`;
+        const messages = new MessagesService(tx as PrismaService, env.app.get(OutboxService));
+        const visibleFrom = await messages.resolveDmVisibleFrom(channelId, a.userId);
+        expect(visibleFrom).toEqual(cutoff);
+        const args = { channelId, limit: 10, includeDeleted: false, visibleFrom };
+        const initial = await messages.list(args);
+        expect(initial.items.map((m) => m.id)).toEqual([newer, boundary]);
+        const before = await messages.list({ ...args, before: initial.prevCursor! });
+        expect(before.items.map((m) => m.id)).toEqual([boundary]);
+        const after = await messages.list({ ...args, after: initial.nextCursor! });
+        expect(after.items.map((m) => m.id)).toEqual([newer]);
+        const around = await messages.list({ ...args, around: boundary });
+        expect(around.items.map((m) => m.id)).toEqual([newer, boundary]);
+        await expect(messages.list({ ...args, around: hidden })).rejects.toMatchObject({
+          code: 'MESSAGE_NOT_FOUND',
+        });
+      });
+    },
+  );
 
   // ── FR-DM-17: visibleFrom 필터 (before / after / initial) ─────────────────
   it('FR-DM-17: visibleFrom 이후 메시지만 보인다 (initial + before)', async () => {

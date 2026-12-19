@@ -4,7 +4,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IMAGE="mcr.microsoft.com/playwright:v1.48.2-jammy"
+if [[ $(uname -s) == Darwin ]]; then
+  cd "$ROOT/apps/web"
+  export PLAYWRIGHT_BASE_URL="${PLAYWRIGHT_BASE_URL:-http://localhost:45173}"
+  exec pnpm exec playwright test --project=chromium "$@"
+fi
+IMAGE="mcr.microsoft.com/playwright:v1.58.2-noble"
 BASE_URL="${PLAYWRIGHT_BASE_URL:-http://localhost:5173}"
 # task-049 chunk D: default to the single `chromium` project. The
 # local-dev / local-dist / prod projects (048 chunk D) only switch the
@@ -25,4 +30,4 @@ docker run --rm \
   -e PLAYWRIGHT_BASE_URL="$BASE_URL" \
   -e CI="${CI:-}" \
   "$IMAGE" \
-  /bin/sh -c "npx --yes playwright@1.48.2 test --project=${PROJECT}"
+  /bin/sh -c "npx --yes playwright@1.58.2 test --project=${PROJECT}"

@@ -1,31 +1,8 @@
-import { test, expect, type BrowserContext, type Page } from '@playwright/test';
-
-const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
-const ORIGIN = 'http://localhost:45173';
+import { test, expect } from '@playwright/test';
+import { bootstrapWorkspace, inviteAndJoin, signupToken, apiSendMessage } from '../mobile/_helpers';
+import { openChannel } from '../messages/_desktop';
 
 test.setTimeout(120_000);
-
-async function signupAndGetToken(
-  context: BrowserContext,
-  email: string,
-  username: string,
-): Promise<string> {
-  const req = await context.request.post(`${API}/auth/signup`, {
-    headers: { origin: ORIGIN },
-    data: { email, username, password: PW },
-  });
-  if (!req.ok()) throw new Error(`signup failed: ${req.status()} ${await req.text()}`);
-  return ((await req.json()) as { accessToken: string }).accessToken;
-}
-
-async function loginInPage(page: Page, email: string): Promise<void> {
-  await page.goto('/login');
-  await page.fill('[data-testid=login-email]', email);
-  await page.fill('[data-testid=login-password]', PW);
-  await page.click('[data-testid=login-submit]');
-  await page.waitForURL('**');
-}
 
 /**
  * Task-010-B E2E:
@@ -35,107 +12,51 @@ async function loginInPage(page: Page, email: string): Promise<void> {
  *  - member navigates into #general; the dot disappears (POST /read);
  *  - mention variant asserts the mention-coloured dot appears.
  */
-test('unread dot bumps on realtime message and clears on channel open', async ({ browser }) => {
+test('unread dot bumps on realtime message and clears on channel open', async ({
+  page,
+  request,
+}) => {
   const stamp = Date.now();
-  const ownerCtx = await browser.newContext();
-  const memberCtx = await browser.newContext();
-
-  const ownerToken = await signupAndGetToken(
-    ownerCtx,
-    `ur-own-${stamp}@qufox.dev`,
-    `urown${stamp}`,
-  );
+  const slug = `unread-${stamp.toString(36)}`;
   const memberUsername = `urmem${stamp}`;
-  const memberToken = await signupAndGetToken(
-    memberCtx,
-    `ur-mem-${stamp}@qufox.dev`,
-    memberUsername,
-  );
-
-  const wsRes = await ownerCtx.request.post(`${API}/workspaces`, {
-    headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
-    data: { name: 'Unread E2E', slug: `unread-${stamp.toString(36)}` },
+  const memberEmail = `ur-mem-${stamp}@qufox.dev`;
+  const ownerToken = await signupToken(request, `ur-own-${stamp}@qufox.dev`, `urown${stamp}`);
+  const memberToken = await signupToken(request, memberEmail, memberUsername);
+  const { workspaceId, channelIds } = await bootstrapWorkspace(request, ownerToken, {
+    name: 'unread E2E',
+    slug,
+    channels: ['general', 'offtopic'],
   });
-  const workspace = (await wsRes.json()) as { id: string; slug: string };
+  await inviteAndJoin(request, ownerToken, workspaceId, memberToken);
+  const generalId = channelIds.general!;
 
-  const inviteRes = await ownerCtx.request.post(`${API}/workspaces/${workspace.id}/invites`, {
-    headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
-    data: { maxUses: 5 },
-  });
-  const invite = (await inviteRes.json()) as { invite: { code: string } };
-  await memberCtx.request.post(`${API}/invites/${invite.invite.code}/accept`, {
-    headers: { authorization: `Bearer ${memberToken}`, origin: ORIGIN },
-  });
-
-  const generalRes = await ownerCtx.request.post(`${API}/workspaces/${workspace.id}/channels`, {
-    headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const general = (await generalRes.json()) as { id: string; name: string };
-
-  const offtopicRes = await ownerCtx.request.post(`${API}/workspaces/${workspace.id}/channels`, {
-    headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
-    data: { name: 'offtopic', type: 'TEXT' },
-  });
-  const offtopic = (await offtopicRes.json()) as { id: string; name: string };
-
-  const memberPage = await memberCtx.newPage();
-  await loginInPage(memberPage, `ur-mem-${stamp}@qufox.dev`);
-  // Member opens #offtopic so #general is NOT active when the broadcast
-  // lands — the dispatcher's unread bump should fire.
-  await memberPage.goto(`/w/${workspace.slug}/${offtopic.name}`);
-  await memberPage.waitForSelector('[data-testid=channel-general]');
+  await openChannel(page, memberEmail, slug, 'offtopic');
+  await page.waitForSelector('[data-testid=channel-general]');
 
   // Owner posts to #general.
-  await ownerCtx.request.post(`${API}/workspaces/${workspace.id}/channels/${general.id}/messages`, {
-    headers: {
-      authorization: `Bearer ${ownerToken}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    data: { content: 'hey everyone', mentions: { users: [], channels: [], everyone: false } },
-  });
+  await apiSendMessage(request, ownerToken, workspaceId, generalId, 'hey everyone');
 
   // S22 (review #1): 일반 unread 신호가 `unread-pill` testid 에서 2계층으로
   // 바뀌었다 — 일반 미읽음은 채널 행 컨테이너의 `data-unread="true"`
   // (`qf-channel--unread` bold + 좌측 pill)로, 멘션은 별도 숫자 뱃지로 표시한다.
   // 일반 unread 는 행 자체의 data-unread 속성으로 검증한다.
-  const generalRow = memberPage.locator('[data-testid=channel-general]');
+  const generalRow = page.locator('[data-testid=channel-general]');
   await expect(generalRow).toHaveAttribute('data-unread', 'true', { timeout: 10_000 });
 
   // Opening #general clears the unread (낙관 패치 + read ack → data-unread=false).
-  await memberPage.goto(`/w/${workspace.slug}/${general.name}`);
+  await page.goto(`/w/${slug}/general`);
   await expect(generalRow).toHaveAttribute('data-unread', 'false', { timeout: 5_000 });
 
   // Mention variant: owner @mentions the member while the member is
   // looking at #offtopic.
-  await memberPage.goto(`/w/${workspace.slug}/${offtopic.name}`);
-  await memberPage.waitForSelector('[data-testid=channel-general]');
-  await ownerCtx.request.post(`${API}/workspaces/${workspace.id}/channels/${general.id}/messages`, {
-    headers: {
-      authorization: `Bearer ${ownerToken}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    // task-015-A (task-011-follow-8 closure): the server extracts
-    // mentions from the text content; the client-sent `mentions`
-    // payload is ignored. Posting `@<username>` resolves to a
-    // users=[memberId] mentions object on the server side. The test
-    // name ("Mention variant: owner @mentions the member") now
-    // accurately reflects what it covers — previously the payload's
-    // `everyone: true` suggested @everyone semantics that the server
-    // never saw.
-    data: { content: `@${memberUsername} ping` },
-  });
+  await page.goto(`/w/${slug}/offtopic`);
+  await page.waitForSelector('[data-testid=channel-general]');
+  await apiSendMessage(request, ownerToken, workspaceId, generalId, `@${memberUsername} ping`);
   // S22 (review #1): 멘션 = 행 우측 숫자 뱃지(`qf-badge--count`,
   // testid=unread-pill-mention)에 멘션 수가 표기된다.
-  const mentionBadge = memberPage.locator(
+  const mentionBadge = page.locator(
     '[data-testid=channel-general] [data-testid=unread-pill-mention].qf-badge--count',
   );
   await expect(mentionBadge).toBeVisible({ timeout: 10_000 });
   await expect(mentionBadge).toHaveText(/\d/);
-
-  await memberPage.close();
-  await ownerCtx.close();
-  await memberCtx.close();
 });

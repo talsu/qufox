@@ -28,6 +28,7 @@ import {
   type ListMessagesResponse,
   type ListThreadRepliesResponse,
   type MessageDto,
+  type NotificationEventType,
   type PresenceUpdatePayload,
   type WorkspacePresenceUpdatedPayload,
 } from '@qufox/shared-types';
@@ -114,7 +115,7 @@ export interface DispatcherContext {
    */
   resolveNotificationChannel?: (
     workspaceId: string,
-    eventType: 'MENTION' | 'REPLY' | 'REACTION' | 'DIRECT',
+    eventType: NotificationEventType,
   ) => 'TOAST' | 'BROWSER' | 'BOTH' | 'OFF';
   /**
    * S76 (D14 / FR-PS-11): effective DND 여부. true 면 멘션/답글 토스트(배너)를 억제한다
@@ -263,17 +264,27 @@ export function installRealtimeDispatcher(
   };
 
   // ---------- Messages ----------
+  // Global DM fanout is channel-wide, but history is viewer-specific (visibleFrom,
+  // blocked group members). Never put the unfiltered wire body into a viewer's cache.
+  // Only an explicit null denotes a DM; 'global' is a client-only cache namespace.
+  const refreshDm = (channelId: string): void => {
+    void qc.invalidateQueries({ queryKey: qk.messages.list('global', channelId), exact: true });
+    void qc.invalidateQueries({ queryKey: ['dm'] });
+  };
+
   on<{
     id: string;
     channelId: string;
-    workspaceId: string;
+    workspaceId: string | null;
     // S03 (FR-MSG-04): clientNonce echo. Present on sends that carried a nonce;
     // the SENDING tab uses it to swap its optimistic row deterministically.
     // Other tabs / devices ignore it and dedupe by messageId (FR-RT-24).
     nonce?: string | null;
     message: MessageDto & { parentMessageId?: string | null };
   }>('message.created', (env) => {
-    if (!env.channelId || !env.workspaceId || !env.message) return;
+    if (!env.channelId || !env.message?.id) return;
+    if (env.workspaceId === null) return refreshDm(env.channelId);
+    if (!env.workspaceId || env.workspaceId === 'global') return;
 
     // S30 (FR-S07): 검색 결과 패널이 열려 있는 동안 새 메시지가 들어오면
     // "새 결과가 있을 수 있습니다" 배너의 신호로 쓴다. 정교한 매칭 판정 대신
@@ -664,10 +675,12 @@ export function installRealtimeDispatcher(
 
   on<{
     channelId: string;
-    workspaceId: string;
+    workspaceId: string | null;
     message: Partial<MessageDto> & { id: string };
   }>('message.updated', (env) => {
-    if (!env.channelId || !env.workspaceId) return;
+    if (!env.channelId || !env.message?.id) return;
+    if (env.workspaceId === null) return refreshDm(env.channelId);
+    if (!env.workspaceId || env.workspaceId === 'global') return;
     qc.setQueryData<InfiniteData<ListMessagesResponse>>(
       qk.messages.list(env.workspaceId, env.channelId),
       (old) => {
@@ -696,10 +709,12 @@ export function installRealtimeDispatcher(
 
   on<{
     channelId: string;
-    workspaceId: string;
+    workspaceId: string | null;
     message: { id: string; version?: number };
   }>('message.deleted', (env) => {
-    if (!env.channelId || !env.workspaceId) return;
+    if (!env.channelId || !env.message?.id) return;
+    if (env.workspaceId === null) return refreshDm(env.channelId);
+    if (!env.workspaceId || env.workspaceId === 'global') return;
     // S99 (S05-verify carryover · LOW): 삭제 페이로드가 싣는 version 으로 캐시
     // 행의 낙관적-잠금 baseline 을 갱신한다(MessageUpdated 와 대칭). 플레이스홀더로
     // 남는 thread-root 행이 stale version 을 들고 있으면, 다른 클라의 후속 동작이
@@ -1039,6 +1054,13 @@ export function installRealtimeDispatcher(
     // 파괴하므로 clear 하지 않고 기존 값을 유지한다(後進·소실 방지).
     if (env.lastReadMessageId !== null && env.lastReadMessageId !== undefined) {
       useReadState.getState().setLastRead(env.channelId, env.lastReadMessageId);
+    }
+    if (env.workspaceId === null) {
+      // Only refresh badges after server confirmation. A newer message may
+      // already be unread, so don't optimistically zero the row or reload history.
+      void qc.invalidateQueries({ queryKey: ['dm', 'list'] });
+      void qc.invalidateQueries({ queryKey: ['dm', 'groups'] });
+      return;
     }
     // 워크스페이스 레일 합계는 다시 계산하기보다 무효화(서버 권위).
     qc.invalidateQueries({ queryKey: qk.me.unreadTotals() });

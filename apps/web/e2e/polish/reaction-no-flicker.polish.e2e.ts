@@ -1,3 +1,5 @@
+import { apiSendMessage } from '../mobile/_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -7,7 +9,7 @@ const ORIGIN = 'http://localhost:45173';
 /**
  * Task-021 polish harness — reaction flicker on own toggle.
  *
- * Scenario: user clicks 🦊 → optimistic `qf-reaction--me` pill appears
+ * Scenario: user clicks 👍 → optimistic `qf-reaction--me` pill appears
  * → WS echo arrives. The pill must stay continuously visible; no
  * off / on transition between optimistic and authoritative paths.
  *
@@ -23,7 +25,7 @@ test('polish: own reaction pill does not flicker between optimistic + WS echo (R
 }) => {
   const stamp = Date.now();
   const slug = `polr-${stamp.toString(36)}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `polr-${stamp}@qufox.dev`, username: `polr${stamp}`, password: PW },
   });
@@ -32,33 +34,22 @@ test('polish: own reaction pill does not flicker between optimistic + WS echo (R
     headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
     data: { name: 'PolishReact', slug },
   });
-  const wsId = (await ws.json()).id as string;
-  const ch = await request.post(`${API}/workspaces/${wsId}/channels`, {
-    headers: { authorization: `Bearer ${token}`, origin: ORIGIN },
-    data: { name: 'general', type: 'TEXT' },
-  });
-  const chId = (await ch.json()).id as string;
-  const m = await request.post(`${API}/workspaces/${wsId}/channels/${chId}/messages`, {
-    headers: {
-      authorization: `Bearer ${token}`,
-      origin: ORIGIN,
-      'idempotency-key': crypto.randomUUID(),
-    },
-    data: { content: 'react to me' },
-  });
-  const msgId = (await m.json()).id as string;
+  const { id: wsId, defaultChannelId: chId } = (await ws.json()) as {
+    id: string;
+    defaultChannelId: string;
+  };
+  const msgId = await apiSendMessage(request, token, wsId, chId, 'react to me');
 
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(`polr-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(new RegExp(`/w/${slug}`));
   await page.getByTestId('channel-general').click();
 
-  const addBtn = page.getByTestId(`msg-${msgId}`).getByTestId('reaction-add-btn');
-  await addBtn.click();
-  // Click quick-pick 🦊 (🦊 is not in QUICK_EMOJIS; use 👍 which is).
-  await page.getByTestId('reaction-pick-👍').click();
+  await page.getByTestId(`msg-${msgId}`).hover();
+  await page.getByTestId(`msg-react-btn-${msgId}`).click();
+  await page.getByTestId('emoji-quick-👍').click();
 
   // Poll for 2s; assert no sample shows the pill PRESENT without --me.
   const samples: string[] = [];
@@ -71,6 +62,7 @@ test('polish: own reaction pill does not flicker between optimistic + WS echo (R
     }
     await page.waitForTimeout(50);
   }
+  expect(samples.length).toBeGreaterThan(0);
   const badSamples = samples.filter((c) => !c.includes('qf-reaction--me'));
   expect(badSamples).toHaveLength(0);
 });

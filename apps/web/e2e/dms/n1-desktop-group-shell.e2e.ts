@@ -1,12 +1,6 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
-import {
-  API,
-  ORIGIN,
-  PW,
-  bootstrapWorkspace,
-  inviteAndJoin,
-  signupToken,
-} from '../mobile/_helpers';
+import { becomeFriends } from './_helpers';
+import { test, expect } from '@playwright/test';
+import { ORIGIN, PW, bootstrapWorkspace, inviteAndJoin, signupToken } from '../mobile/_helpers';
 
 /**
  * 072-N1 — 데스크톱 DM 셸 그룹/생성/숨기기 게이트.
@@ -19,24 +13,6 @@ import {
  * 을 회귀 게이트로 고정한다. (데스크톱 verify-hook 가입 = signupToken.)
  */
 test.setTimeout(120_000);
-
-async function becomeFriends(
-  request: APIRequestContext,
-  aTok: string,
-  bTok: string,
-  bUsername: string,
-): Promise<void> {
-  const req = await request.post(`${API}/me/friends/requests`, {
-    headers: { authorization: `Bearer ${aTok}`, origin: ORIGIN },
-    data: { username: bUsername },
-  });
-  expect(req.ok()).toBeTruthy();
-  const pendingId = ((await req.json()) as { id: string }).id;
-  const acc = await request.post(`${API}/me/friends/${pendingId}/accept`, {
-    headers: { authorization: `Bearer ${bTok}`, origin: ORIGIN },
-  });
-  expect(acc.ok()).toBeTruthy();
-}
 
 test('desktop DM shell: group create modal + sidebar group row + hide 1:1', async ({
   browser,
@@ -67,7 +43,7 @@ test('desktop DM shell: group create modal + sidebar group row + hide 1:1', asyn
   // A 데스크톱 로그인.
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
-  await page.goto(`${ORIGIN}/login`);
+  await page.goto(`${ORIGIN}/login`, { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(aEmail);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();

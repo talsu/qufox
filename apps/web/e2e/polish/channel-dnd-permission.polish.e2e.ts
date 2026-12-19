@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -20,7 +21,7 @@ test('polish: DnD + gear permission-gated per canManage (R4-channel-dnd-permissi
 }) => {
   const stamp = Date.now();
   const slug = `polcdnd-${stamp.toString(36)}`;
-  const owner = await request.post(`${API}/auth/signup`, {
+  const owner = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `polcdnd-o-${stamp}@qufox.dev`, username: `polcdndo${stamp}`, password: PW },
   });
@@ -38,7 +39,7 @@ test('polish: DnD + gear permission-gated per canManage (R4-channel-dnd-permissi
     headers: { authorization: `Bearer ${ownerToken}`, origin: ORIGIN },
     data: { name: 'random', type: 'TEXT' },
   });
-  const peer = await request.post(`${API}/auth/signup`, {
+  const peer = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `polcdnd-p-${stamp}@qufox.dev`, username: `polcdndp${stamp}`, password: PW },
   });
@@ -54,7 +55,7 @@ test('polish: DnD + gear permission-gated per canManage (R4-channel-dnd-permissi
 
   const ownerCtx = await browser.newContext();
   const ownerPage = await ownerCtx.newPage();
-  await ownerPage.goto('/login');
+  await ownerPage.goto('/login', { waitUntil: 'networkidle' });
   await ownerPage.getByTestId('login-email').fill(`polcdnd-o-${stamp}@qufox.dev`);
   await ownerPage.getByTestId('login-password').fill(PW);
   await ownerPage.getByTestId('login-submit').click();
@@ -72,7 +73,7 @@ test('polish: DnD + gear permission-gated per canManage (R4-channel-dnd-permissi
   // Member session.
   const memberCtx = await browser.newContext();
   const memberPage = await memberCtx.newPage();
-  await memberPage.goto('/login');
+  await memberPage.goto('/login', { waitUntil: 'networkidle' });
   await memberPage.getByTestId('login-email').fill(`polcdnd-p-${stamp}@qufox.dev`);
   await memberPage.getByTestId('login-password').fill(PW);
   await memberPage.getByTestId('login-submit').click();

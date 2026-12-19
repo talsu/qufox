@@ -1,4 +1,6 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
+import { verifyEmail } from '../auth/verify-email';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
 const API = 'http://localhost:43001';
@@ -21,6 +23,7 @@ test('OWNER promotes MEMBER → ADMIN via dropdown; MEMBER leaves workspace', as
   await page.getByTestId('signup-username').fill(usernameOwner);
   await page.getByTestId('signup-password').fill(PW);
   await page.getByTestId('signup-submit').click();
+  await verifyEmail(page, emailOwner);
   await expect(page.getByTestId('home-username')).toHaveText(usernameOwner);
 
   await page.goto('/w/new');
@@ -32,7 +35,7 @@ test('OWNER promotes MEMBER → ADMIN via dropdown; MEMBER leaves workspace', as
   // --- User B signs up via API, then accepts invite via API (no UI dance) ---
   const emailB = `rlb-${stamp}@qufox.dev`;
   const usernameB = `rlb${stamp}`;
-  const signup = await request.post(`${API}/auth/signup`, {
+  const signup = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: emailB, username: usernameB, password: PW },
   });

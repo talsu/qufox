@@ -1,13 +1,15 @@
-import { Global, Inject, Injectable, Module, OnModuleDestroy } from '@nestjs/common';
+import { Global, Inject, Injectable, Module, OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
 import { MetricsService } from '../observability/metrics/metrics.service';
 
 export const REDIS = Symbol('REDIS_CLIENT');
 
 @Injectable()
-export class RedisLifecycle implements OnModuleDestroy {
+export class RedisLifecycle implements OnApplicationShutdown {
   constructor(@Inject(REDIS) private readonly client: Redis) {}
-  async onModuleDestroy(): Promise<void> {
+  // Nest 11 closes transports after module destruction. Global modules shut
+  // down last, after the realtime gateway drains its disconnect handlers.
+  async onApplicationShutdown(): Promise<void> {
     try {
       await this.client.quit();
     } catch {
@@ -114,10 +116,13 @@ function instrumentRedis(client: Redis, metrics: MetricsService): void {
     // `cmd.promise` resolves when the server responds; fall back to
     // `result` for older ioredis versions.
     const settle = cmd?.promise ?? result;
-    void Promise.resolve(settle).finally(() => {
+    // Observe either outcome without re-throwing into a detached finally() promise.
+    // The original command still rejects for its caller.
+    const observe = (): void => {
       const durationSec = Number(process.hrtime.bigint() - start) / 1e9;
       metrics.redisCommandDurationSeconds.labels(label).observe(durationSec);
-    });
+    };
+    void Promise.resolve(settle).then(observe, observe);
     return result;
   };
 }

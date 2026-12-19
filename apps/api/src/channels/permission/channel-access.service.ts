@@ -125,12 +125,15 @@ export class ChannelAccessService {
   async resolveEffective(
     channel: { id: string; workspaceId: string | null; isPrivate: boolean },
     userId: string,
+    tx?: Prisma.TransactionClient,
   ): Promise<number> {
+    // Auto-follow holds a send transaction. Never borrow a second pool connection.
+    const client = tx ?? this.prisma;
     // task-034-A: DIRECT channels have workspaceId=null. Access is
     // expressed solely via ChannelPermissionOverride (USER rows the
     // DirectMessagesService creates) — skip the workspace-member gate.
     if (channel.workspaceId === null) {
-      const overrides = await this.prisma.channelPermissionOverride.findMany({
+      const overrides = await client.channelPermissionOverride.findMany({
         where: { channelId: channel.id, principalType: 'USER', principalId: userId },
       });
       let allow = 0;
@@ -144,7 +147,7 @@ export class ChannelAccessService {
       }
       return allow & ~deny;
     }
-    const member = await this.prisma.workspaceMember.findUnique({
+    const member = await client.workspaceMember.findUnique({
       where: { workspaceId_userId: { workspaceId: channel.workspaceId, userId } },
       select: {
         role: true,
@@ -158,7 +161,7 @@ export class ChannelAccessService {
     if (!member) {
       throw new DomainError(ErrorCode.WORKSPACE_NOT_MEMBER, 'not a workspace member');
     }
-    return this.computeEffectiveForMember(channel, userId, member);
+    return this.computeEffectiveForMember(channel, userId, member, tx);
   }
 
   /**
@@ -186,6 +189,7 @@ export class ChannelAccessService {
       role: WorkspaceRole;
       memberRoles: Array<{ role: { id: string; permissions: bigint; position: number } }>;
     },
+    tx?: Prisma.TransactionClient,
   ): Promise<number> {
     const roleIds = member.memberRoles.map((m) => m.role.id);
 
@@ -195,7 +199,8 @@ export class ChannelAccessService {
     // 가 override upsert 직후 perms:{channelId}:* 를 DEL 해 300ms 내에 반영한다
     // (FR-RM14). roleCacheKey 규약(perms:{channelId}:{principal})을 재사용한다.
     const cacheKey = roleCacheKey(channel.id, userId);
-    const cached = await this.cacheGet(cacheKey);
+    // Transaction-local ACL changes must neither read stale entries nor leak to Redis.
+    const cached = tx ? null : await this.cacheGet(cacheKey);
     if (cached !== null) return cached;
 
     // 1. base 권한(카탈로그 → 집행).
@@ -203,7 +208,7 @@ export class ChannelAccessService {
 
     // 2. 채널 overwrite(집행 도메인). USER=본인 + ROLE=enum 리터럴(레거시) + ROLE=UUID.
     const rolePrincipalIds = [member.role as string, ...roleIds];
-    const overrides = await this.prisma.channelPermissionOverride.findMany({
+    const overrides = await (tx ?? this.prisma).channelPermissionOverride.findMany({
       where: {
         channelId: channel.id,
         OR: [
@@ -245,7 +250,7 @@ export class ChannelAccessService {
     mask &= ~userDeny;
     const effective = mask >>> 0;
 
-    await this.cacheSet(cacheKey, effective);
+    if (!tx) await this.cacheSet(cacheKey, effective);
     return effective;
   }
 

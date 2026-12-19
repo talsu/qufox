@@ -21,7 +21,7 @@ import { parentPort } from 'node:worker_threads';
 /** runner → worker 요청. */
 export type AutoModRegexWorkerRequest =
   | { kind: 'match'; id: number; sources: string[]; content: string }
-  | { kind: 'validate'; id: number; source: string; probe: string };
+  | { kind: 'validate'; id: number; source: string; probe: string; budgetMs: number };
 
 /** worker → runner 응답. */
 export type AutoModRegexWorkerResponse =
@@ -44,7 +44,7 @@ function handleMatch(sources: string[], content: string): string | null {
   return null;
 }
 
-function handleValidate(source: string, probe: string): boolean {
+function handleValidate(source: string, probe: string, budgetMs: number): boolean {
   let re: RegExp;
   try {
     re = new RegExp(source);
@@ -52,9 +52,10 @@ function handleValidate(source: string, probe: string): boolean {
     return false; // 컴파일 실패 = unsafe.
   }
   // 병리적 입력에 대해 매칭을 시도한다. catastrophic backtracking 이면 여기서 멈추고
-  // runner 의 100ms 워치독이 terminate → unsafe 판정. 정상 종료하면 ok=true.
+  // 외부 100ms 워치독과 별개로 실제 매칭 시간도 실행 예산 내여야 한다.
+  const start = performance.now();
   re.test(probe);
-  return true;
+  return performance.now() - start <= budgetMs;
 }
 
 if (parentPort !== null) {
@@ -67,7 +68,7 @@ if (parentPort !== null) {
       return;
     }
     // validate
-    const ok = handleValidate(msg.source, msg.probe);
+    const ok = handleValidate(msg.source, msg.probe, msg.budgetMs);
     const res: AutoModRegexWorkerResponse = { kind: 'validate', id: msg.id, ok };
     port.postMessage(res);
   });

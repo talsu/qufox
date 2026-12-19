@@ -26,7 +26,8 @@ import { test, expect } from '@playwright/test';
  * the gate. The frontend decision becomes a server contract test.
  */
 const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
+const API =
+  process.env.E2E_BETA_LOCAL_PORT === '43002' ? 'http://127.0.0.1:43002' : 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(90_000);
@@ -62,22 +63,14 @@ test('signup with a valid inviteCode succeeds; invite usedCount stays 0', async 
 }) => {
   const stamp = Date.now();
 
-  // Owner signup/workspace/invite — use a direct DB override for this
-  // single bootstrap, since the same gate would reject our setup too.
-  // The test env spins qufox-api with BETA_INVITE_REQUIRED=true at
-  // boot; we cross the gate by submitting an empty string invite
-  // code and a 403 is expected there. Workaround: the test stack
-  // boots with a pre-seeded owner + invite to bypass the chicken-
-  // and-egg. For a CI matrix job, that seeding happens via the
-  // `test-api` docker-compose `init-admin` step. Document in the
-  // GHA workflow.
-  const seedEmail = process.env.E2E_OWNER_EMAIL ?? 'seed-owner@qufox.dev';
-  const seedPass = process.env.E2E_OWNER_PASSWORD ?? PW;
-  const seedInviteCode = process.env.E2E_SEED_INVITE_CODE ?? '';
-
-  if (!seedInviteCode) {
-    test.skip(true, 'E2E_SEED_INVITE_CODE env not set; GHA matrix job seeds this before spec runs');
-  }
+  const seedInviteCode = process.env.E2E_SEED_INVITE_CODE;
+  if (!seedInviteCode) throw new Error('Closed beta requires a seeded one-use invite');
+  const preview = async () => {
+    const res = await request.get(`${API}/invites/${encodeURIComponent(seedInviteCode)}`);
+    expect(res.status()).toBe(200);
+    return (await res.json()).usesRemaining;
+  };
+  expect(await preview()).toBe(1);
 
   // 1. Landing with ?invite=<code> — form is usable (input fields visible)
   await page.goto(`/signup?invite=${seedInviteCode}`);
@@ -98,13 +91,6 @@ test('signup with a valid inviteCode succeeds; invite usedCount stays 0', async 
   });
   expect(signupRes.status()).toBe(201);
 
-  // 3. Invite NOT consumed by signup — signup is auth gating only;
-  //    workspace-join goes through /invites/:code/accept. Verify
-  //    usedCount unchanged via an admin-only (or owner-only) read.
-  // The frontend/API doesn't currently expose an invite-inspect
-  // endpoint to non-workspace-members; skip the DB check and rely
-  // on the integration spec (`beta-invite-guard.int.spec.ts` from
-  // task-016-C-2) for the "usedCount stays 0" invariant.
-  void seedEmail;
-  void seedPass;
+  // Signing up validates the invite; only joining the workspace consumes it.
+  expect(await preview()).toBe(1);
 });

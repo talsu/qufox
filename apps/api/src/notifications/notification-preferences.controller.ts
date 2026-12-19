@@ -1,14 +1,11 @@
 import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
-import type { NotificationChannel as NC, NotificationEventType as NET } from '@prisma/client';
+import { UpsertNotificationPreferenceRequestSchema } from '@qufox/shared-types';
 import { CurrentUser, CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { DomainError } from '../common/errors/domain-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
 import { PrismaService } from '../prisma/prisma.module';
 import { NotificationPreferencesService } from './notification-preferences.service';
-
-const EVENT_TYPES: readonly NET[] = ['MENTION', 'REPLY', 'REACTION', 'DIRECT'];
-const CHANNELS: readonly NC[] = ['TOAST', 'BROWSER', 'BOTH', 'OFF'];
 
 /**
  * Task-019-D: user-facing notification preferences API.
@@ -43,18 +40,12 @@ export class NotificationPreferencesController {
   }
 
   @Put()
-  async upsert(
-    @CurrentUser() user: CurrentUserPayload,
-    @Body() body: { workspaceId?: string | null; eventType?: string; channel?: string },
-  ) {
-    const { workspaceId: rawWs, eventType: rawEv, channel: rawCh } = body ?? {};
-    if (!rawEv || !EVENT_TYPES.includes(rawEv as NET)) {
-      throw new DomainError(ErrorCode.VALIDATION_FAILED, 'eventType invalid');
+  async upsert(@CurrentUser() user: CurrentUserPayload, @Body() body: unknown) {
+    const parsed = UpsertNotificationPreferenceRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new DomainError(ErrorCode.VALIDATION_FAILED, 'invalid notification preference');
     }
-    if (!rawCh || !CHANNELS.includes(rawCh as NC)) {
-      throw new DomainError(ErrorCode.VALIDATION_FAILED, 'channel invalid');
-    }
-    const workspaceId = rawWs ?? null;
+    const { workspaceId = null, eventType, channel } = parsed.data;
     if (workspaceId) {
       const member = await this.prisma.workspaceMember.findUnique({
         where: { workspaceId_userId: { workspaceId, userId: user.id } },
@@ -70,8 +61,8 @@ export class NotificationPreferencesController {
     const row = await this.prefs.upsert({
       userId: user.id,
       workspaceId,
-      eventType: rawEv as NET,
-      channel: rawCh as NC,
+      eventType,
+      channel,
     });
     return { id: row.id };
   }

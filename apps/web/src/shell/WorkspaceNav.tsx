@@ -62,17 +62,12 @@ export function WorkspaceNav({ workspaces, activeSlug }: Props): JSX.Element {
         });
         const active = ws.slug === activeSlug;
         const badgeAria = serverButtonBadgeAria(badge);
-        // a11y(S22 review #2): `<Link aria-label>` 가 자식 배지의 aria-label 을
-        // 가려 스크린리더가 읽지 않음/멘션 수를 읽지 못한다. Link 의 접근명에
-        // 배지 텍스트를 합성하고, 배지 span 은 aria-hidden 으로 둬 중복 통지를
-        // 막는다.
-        const linkAria = badgeAria ? `${ws.name}, ${badgeAria}` : ws.name;
+        const initials = ws.name.slice(0, 2).toUpperCase();
         return (
           <Tooltip key={ws.id} label={ws.name} side="right">
             <Link
               to={`/w/${ws.slug}`}
               data-testid={`ws-nav-${ws.slug}`}
-              aria-label={linkAria}
               // a11y(S22 review #4): `aria-selected` 는 link role 에 비허용 →
               // `aria-current="page"`. DS 활성 셀렉터
               // (`.qf-server-btn[aria-selected="true"]`)가 DS 4파일이라 못
@@ -82,7 +77,7 @@ export function WorkspaceNav({ workspaces, activeSlug }: Props): JSX.Element {
               className={cn(
                 'qf-server-btn',
                 active &&
-                  'rounded-[var(--r-md)] bg-[var(--accent)] text-[var(--text-onAccent)] before:h-[var(--nav-pill-h-active)]',
+                  'rounded-[var(--r-md)] bg-[var(--accent-solid)] text-[var(--text-onAccent)] before:h-[var(--nav-pill-h-active)]',
               )}
               data-unread={badge.variant !== 'none' ? 'true' : 'false'}
               data-mention={badge.variant === 'mention' ? 'true' : 'false'}
@@ -96,8 +91,12 @@ export function WorkspaceNav({ workspaces, activeSlug }: Props): JSX.Element {
                   className="h-full w-full rounded-[inherit] object-cover"
                 />
               ) : (
-                ws.name.slice(0, 2).toUpperCase()
+                initials
               )}
+              {ws.iconUrl || initials !== ws.name.toUpperCase() ? (
+                <span className="sr-only"> {ws.name}</span>
+              ) : null}
+              {badgeAria ? <span className="sr-only">, {badgeAria}</span> : null}
               {badge.variant !== 'none' ? (
                 <span
                   data-testid={`ws-unread-${ws.slug}`}

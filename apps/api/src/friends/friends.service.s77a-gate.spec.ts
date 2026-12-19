@@ -54,9 +54,7 @@ function makeService(opts: {
       findFirst: vi.fn().mockResolvedValue(opts.sharedWorkspace ? { workspaceId: 'ws1' } : null),
     },
     // Serializable 트랜잭션 — 콜백을 tx=prisma 로 그대로 실행한다.
-    $transaction: vi.fn(async (cb: (tx: unknown) => unknown) =>
-      cb({ friendship: { count: vi.fn().mockResolvedValue(0), create } }),
-    ),
+    $transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb(prisma)),
   } as unknown as PrismaService;
 
   const outbox = { record: vi.fn().mockResolvedValue(undefined) } as unknown as OutboxService;

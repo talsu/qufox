@@ -1,3 +1,5 @@
+import { becomeFriends } from './_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -23,7 +25,7 @@ async function signup(request: import('@playwright/test').APIRequestContext, pre
   const stamp = `${Date.now()}${Math.floor(Math.random() * 99999)}`;
   const email = `${prefix}-${stamp}@qufox.dev`;
   const username = `${prefix}${stamp}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });
@@ -31,32 +33,25 @@ async function signup(request: import('@playwright/test').APIRequestContext, pre
   return { email, username, userId: body.user.id, accessToken: body.accessToken };
 }
 
-async function befriend(
-  request: import('@playwright/test').APIRequestContext,
-  a: { accessToken: string },
-  b: { accessToken: string; username: string },
-) {
-  const req = await request.post(`${API}/me/friends/requests`, {
-    headers: { authorization: `Bearer ${a.accessToken}`, origin: ORIGIN },
-    data: { username: b.username },
-  });
-  const fid = ((await req.json()) as { id: string }).id;
-  await request.post(`${API}/me/friends/${fid}/accept`, {
-    headers: { authorization: `Bearer ${b.accessToken}`, origin: ORIGIN },
-  });
-}
-
 async function loginUI(page: import('@playwright/test').Page, email: string) {
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'networkidle' });
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
+  await expect(page.getByTestId('home-username')).toBeVisible();
 }
 
 test('two contexts: A→B and B→A DM messages fan out via WS', async ({ browser, request }) => {
   const a = await signup(request, 'dra');
   const b = await signup(request, 'drb');
-  await befriend(request, a, b);
+  await becomeFriends(request, a.accessToken, b.accessToken, b.username);
+
+  // RoomManager resolves channel memberships at socket connection time.
+  const dm = await request.post(`${API}/me/dms`, {
+    headers: { authorization: `Bearer ${a.accessToken}`, origin: ORIGIN },
+    data: { userId: b.userId },
+  });
+  await expect(dm).toBeOK();
 
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const ctxB = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -67,20 +62,22 @@ test('two contexts: A→B and B→A DM messages fan out via WS', async ({ browse
   await pageA.goto(`/dm/${b.userId}`);
   await pageB.goto(`/dm/${a.userId}`);
 
-  await expect(pageA.getByTestId(`msg-column-${b.username}`)).toBeVisible({ timeout: 15_000 });
-  await expect(pageB.getByTestId(`msg-column-${a.username}`)).toBeVisible({ timeout: 15_000 });
+  const conversationA = pageA.getByTestId(`msg-column-${b.username}`);
+  const conversationB = pageB.getByTestId(`msg-column-${a.username}`);
+  await expect(conversationA).toBeVisible({ timeout: 15_000 });
+  await expect(conversationB).toBeVisible({ timeout: 15_000 });
 
   // A → B
   const greeting = `from-A-${Date.now()}`;
   await pageA.getByTestId('msg-input').fill(greeting);
   await pageA.getByTestId('msg-input').press('Enter');
-  await expect(pageB.getByText(greeting).first()).toBeVisible({ timeout: 10_000 });
+  await expect(conversationB.getByText(greeting, { exact: true })).toBeVisible({ timeout: 10_000 });
 
   // B → A
   const reply = `from-B-${Date.now()}`;
   await pageB.getByTestId('msg-input').fill(reply);
   await pageB.getByTestId('msg-input').press('Enter');
-  await expect(pageA.getByText(reply).first()).toBeVisible({ timeout: 10_000 });
+  await expect(conversationA.getByText(reply, { exact: true })).toBeVisible({ timeout: 10_000 });
 
   await Promise.all([ctxA.close(), ctxB.close()]);
 });

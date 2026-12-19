@@ -13,10 +13,35 @@ import { markSessionEnded, type SessionEndReason } from './sessionEndNotice';
 const API_BASE = (import.meta.env?.VITE_API_URL as string | undefined) ?? '/api';
 
 let accessToken: string | null = null;
+// Auth cookies rotate on use. A StrictMode remount or concurrent 401s must
+// share the request, but never carry it across an explicit session change.
+let sessionEpoch = 0;
+let refreshVersion = 0;
+let pendingRefresh: Promise<boolean> | undefined;
+let pendingRestore: Promise<MeResponse | null> | undefined;
 const logoutListeners = new Set<() => void>();
 
+function invalidateSessionWork(): void {
+  sessionEpoch++;
+  pendingRefresh = undefined;
+  pendingRestore = undefined;
+}
+
 export function setAccessToken(token: string | null): void {
+  invalidateSessionWork();
   accessToken = token;
+}
+
+// Ignoring a stale response cannot undo Set-Cookie. Only queue cookie writers:
+// fetchMe and other retryable calls may themselves need to enqueue a refresh.
+let cookieTail = Promise.resolve();
+function serializeCookieWrite<T>(write: () => Promise<T>): Promise<T> {
+  const task = cookieTail.then(write);
+  cookieTail = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
 }
 
 export function getAccessToken(): string | null {
@@ -38,12 +63,23 @@ function fireLogout(): void {
 // 072 백로그 S-H (N6-3): 강제 로그아웃 사유를 표시해 LoginPage 가 배너로 안내한다(기본 'revoked'
 // — 소켓 session:revoked = 다른 기기/관리자/계정 비활성화). 토큰 만료 경로는 'expired' 로 호출.
 export function forceLogout(reason: SessionEndReason = 'revoked'): void {
-  accessToken = null;
+  setAccessToken(null);
   markSessionEnded(reason);
   fireLogout();
 }
 
-async function refreshOnce(): Promise<boolean> {
+function refreshOnce(): Promise<boolean> {
+  if (pendingRefresh) return pendingRefresh;
+  const epoch = sessionEpoch;
+  const task = serializeCookieWrite(() => rotateToken(epoch)).finally(() => {
+    if (pendingRefresh === task) pendingRefresh = undefined;
+  });
+  pendingRefresh = task;
+  return task;
+}
+
+async function rotateToken(epoch: number): Promise<boolean> {
+  if (epoch !== sessionEpoch) return false;
   const res = await fetch(`${API_BASE}/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
@@ -51,8 +87,9 @@ async function refreshOnce(): Promise<boolean> {
   if (!res.ok) return false;
   const json = await res.json();
   const parsed = RefreshResponseSchema.safeParse(json);
-  if (!parsed.success) return false;
+  if (!parsed.success || epoch !== sessionEpoch) return false;
   accessToken = parsed.data.accessToken;
+  refreshVersion++;
   return true;
 }
 
@@ -78,20 +115,22 @@ export async function apiRequest<T>(path: string, opts: RequestOpts = {}): Promi
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
 
+  const epoch = sessionEpoch;
+  const version = refreshVersion;
   let res = await run();
   if (res.status === 401 && opts.retryOn401 !== false) {
-    const ok = await refreshOnce();
+    if (epoch !== sessionEpoch) throw await bubbleError(res);
+    const ok = version !== refreshVersion || (await refreshOnce());
+    if (epoch !== sessionEpoch) throw await bubbleError(res);
     if (!ok) {
       // 072 백로그 S-H (N6-3): 리프레시 실패 = 세션 만료 → LoginPage 안내용 사유 표시.
-      markSessionEnded('expired');
-      fireLogout();
+      forceLogout('expired');
       throw await bubbleError(res);
     }
     headers['authorization'] = `Bearer ${accessToken}`;
     res = await run();
-    if (res.status === 401) {
-      markSessionEnded('expired');
-      fireLogout();
+    if (res.status === 401 && epoch === sessionEpoch) {
+      forceLogout('expired');
       throw await bubbleError(res);
     }
   }
@@ -135,42 +174,45 @@ export async function fetchHealth(): Promise<HealthResponse> {
   return HealthResponseSchema.parse(json);
 }
 
-export async function signup(input: SignupRequest): Promise<AuthTokensResponse> {
-  const json = await apiRequest<unknown>('/auth/signup', {
-    method: 'POST',
-    body: input,
-    retryOn401: false,
-  });
-  const parsed = AuthTokensResponseSchema.parse(json);
-  accessToken = parsed.accessToken;
-  return parsed;
+export function signup(input: SignupRequest): Promise<AuthTokensResponse> {
+  return authenticate('/auth/signup', input);
 }
 
 export type LoginAttempt =
   | LoginRequest
   | { challenge: string; credential?: unknown; recoveryCode?: string };
-export async function login(input: LoginAttempt): Promise<AuthTokensResponse> {
-  const json = await apiRequest<unknown>(
-    'challenge' in input ? '/auth/passkey/login' : '/auth/login',
-    {
+export function login(input: LoginAttempt): Promise<AuthTokensResponse> {
+  return authenticate('challenge' in input ? '/auth/passkey/login' : '/auth/login', input);
+}
+
+function authenticate(
+  path: string,
+  input: LoginAttempt | SignupRequest,
+): Promise<AuthTokensResponse> {
+  invalidateSessionWork();
+  return serializeCookieWrite(async () => {
+    const json = await apiRequest<unknown>(path, {
       method: 'POST',
       body: input,
       retryOn401: false,
-    },
-  );
-  if (json && typeof json === 'object' && 'passkey' in json)
-    throw Object.assign(new Error('패스키 인증이 필요합니다.'), { passkey: json.passkey });
-  const parsed = AuthTokensResponseSchema.parse(json);
-  accessToken = parsed.accessToken;
-  return parsed;
+    });
+    if (json && typeof json === 'object' && 'passkey' in json)
+      throw Object.assign(new Error('패스키 인증이 필요합니다.'), { passkey: json.passkey });
+    const parsed = AuthTokensResponseSchema.parse(json);
+    setAccessToken(parsed.accessToken);
+    return parsed;
+  });
 }
 
-export async function logout(): Promise<void> {
-  try {
-    await apiRequest<void>('/auth/logout', { method: 'POST', retryOn401: false });
-  } finally {
-    accessToken = null;
-  }
+export function logout(): Promise<void> {
+  invalidateSessionWork();
+  return serializeCookieWrite(async () => {
+    try {
+      await apiRequest<void>('/auth/logout', { method: 'POST', retryOn401: false });
+    } finally {
+      setAccessToken(null);
+    }
+  });
 }
 
 // S66 (D13 / FR-W05b): emailVerified 를 추가해 인증 대기 화면 분기에 쓴다.
@@ -222,13 +264,23 @@ export async function resetPassword(token: string, password: string): Promise<{ 
   });
 }
 
-export async function tryRestoreSession(): Promise<MeResponse | null> {
+export function tryRestoreSession(): Promise<MeResponse | null> {
+  if (pendingRestore) return pendingRestore;
+  const task = restoreSession(sessionEpoch).finally(() => {
+    if (pendingRestore === task) pendingRestore = undefined;
+  });
+  pendingRestore = task;
+  return task;
+}
+
+async function restoreSession(epoch: number): Promise<MeResponse | null> {
   const ok = await refreshOnce();
-  if (!ok) return null;
+  if (!ok || epoch !== sessionEpoch) return null;
   try {
-    return await fetchMe();
+    const user = await fetchMe();
+    return epoch === sessionEpoch ? user : null;
   } catch {
-    accessToken = null;
+    if (epoch === sessionEpoch) setAccessToken(null);
     return null;
   }
 }

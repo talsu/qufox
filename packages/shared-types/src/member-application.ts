@@ -59,18 +59,18 @@ export type ProcessApplicationRequest = z.infer<typeof ProcessApplicationRequest
  * 정보는 best-effort 조인(없으면 null). interviewChannelId 는 INTERVIEW 전환 후에만 채워진다.
  */
 export const WorkspaceMemberApplicationSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  applicantId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
+  applicantId: z.guid(),
   status: ApplicationStatusSchema,
   answers: z.array(ApplicationAnswerSchema),
-  reviewedById: z.string().uuid().nullable(),
+  reviewedById: z.guid().nullable(),
   reviewNote: z.string().nullable(),
-  interviewChannelId: z.string().uuid().nullable(),
+  interviewChannelId: z.guid().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   // 목록 표시용 신청자 프로필(best-effort 조인). 본인 상태(me) 조회에서는 생략 가능.
-  applicant: z.object({ id: z.string().uuid(), username: z.string() }).nullable().optional(),
+  applicant: z.object({ id: z.guid(), username: z.string() }).nullable().optional(),
 });
 export type WorkspaceMemberApplication = z.infer<typeof WorkspaceMemberApplicationSchema>;
 

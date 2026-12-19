@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect, type BrowserContext } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -7,7 +8,7 @@ const ORIGIN = 'http://localhost:45173';
 test.setTimeout(120_000);
 
 async function signupAndToken(ctx: BrowserContext, email: string, username: string) {
-  const r = await ctx.request.post(`${API}/auth/signup`, {
+  const r = await verifiedSignup(ctx.request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });

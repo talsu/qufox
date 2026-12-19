@@ -1,7 +1,7 @@
+import { verifiedSignup } from '../verified-signup';
 import { test } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(60_000);
@@ -15,7 +15,7 @@ test('CreateWorkspacePage: PRIVATE keeps old shape — no category + no descript
   request,
 }) => {
   const stamp = Date.now();
-  await request.post(`${API}/auth/signup`, {
+  await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `cpr-${stamp}@qufox.dev`, username: `cpr${stamp}`, password: PW },
   });
@@ -26,7 +26,7 @@ test('CreateWorkspacePage: PRIVATE keeps old shape — no category + no descript
   await page.getByTestId('login-email').fill(`cpr-${stamp}@qufox.dev`);
   await page.getByTestId('login-password').fill(PW);
   await page.getByTestId('login-submit').click();
-  await page.waitForURL(/\/(w\/new|$)/);
+  await page.waitForURL('**/dm');
   await page.goto('/w/new');
 
   await page.getByTestId('ws-name').fill('Private Only');

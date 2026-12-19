@@ -1,3 +1,6 @@
+import { inviteAndJoin } from '../mobile/_helpers';
+import { becomeFriends } from './_helpers';
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 const PW = 'Quanta-Beetle-Nebula-42!';
@@ -9,12 +12,12 @@ test.setTimeout(60_000);
 test('createOrGet is idempotent — second request returns same channelId', async ({ request }) => {
   const stamp = Date.now();
   const slug = `dmre-${stamp.toString(36)}`;
-  const a = await request.post(`${API}/auth/signup`, {
+  const a = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dmre-a-${stamp}@qufox.dev`, username: `dmrea${stamp}`, password: PW },
   });
   const aToken = ((await a.json()) as { accessToken: string }).accessToken;
-  const b = await request.post(`${API}/auth/signup`, {
+  const b = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email: `dmre-b-${stamp}@qufox.dev`, username: `dmreb${stamp}`, password: PW },
   });
@@ -23,15 +26,10 @@ test('createOrGet is idempotent — second request returns same channelId', asyn
     headers: { authorization: `Bearer ${aToken}`, origin: ORIGIN },
     data: { name: 'DMRe', slug },
   });
+  await expect(ws).toBeOK();
   const wsId = ((await ws.json()) as { id: string }).id;
-  const inv = await request.post(`${API}/workspaces/${wsId}/invites`, {
-    headers: { authorization: `Bearer ${aToken}`, origin: ORIGIN },
-    data: {},
-  });
-  const invCode = ((await inv.json()) as { code: string }).code;
-  await request.post(`${API}/invites/${invCode}/accept`, {
-    headers: { authorization: `Bearer ${bBody.accessToken}`, origin: ORIGIN },
-  });
+  await inviteAndJoin(request, aToken, wsId, bBody.accessToken);
+  await becomeFriends(request, aToken, bBody.accessToken, `dmreb${stamp}`);
 
   const first = await request.post(`${API}/me/dms`, {
     headers: { authorization: `Bearer ${aToken}`, origin: ORIGIN },

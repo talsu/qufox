@@ -9,7 +9,7 @@ import {
   useMarkAllRead,
   useUndoMarkAllRead,
 } from './useUnread';
-import { paginateUnreads, sortUnreadsView } from './unreadsView';
+import { paginateUnreads, sortUnreadsView } from './unreadSorting';
 import { markReadAriaLabel } from './unreadsA11y';
 import { useNotifications } from '../../stores/notification-store';
 

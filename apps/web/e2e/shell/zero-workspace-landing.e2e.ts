@@ -1,3 +1,4 @@
+import { verifiedSignup } from '../verified-signup';
 import { test, expect } from '@playwright/test';
 
 /**
@@ -10,7 +11,6 @@ import { test, expect } from '@playwright/test';
  */
 
 const PW = 'Quanta-Beetle-Nebula-42!';
-const API = 'http://localhost:43001';
 const ORIGIN = 'http://localhost:45173';
 
 test.setTimeout(45_000);
@@ -19,7 +19,7 @@ test('zero-workspace user lands on /dm after login', async ({ browser, request }
   const stamp = `${Date.now()}${Math.floor(Math.random() * 99999)}`;
   const email = `zwl-${stamp}@qufox.dev`;
   const username = `zwl${stamp}`;
-  const res = await request.post(`${API}/auth/signup`, {
+  const res = await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });
@@ -54,7 +54,7 @@ test('hitting / directly with zero workspace also redirects to /dm', async ({
   const stamp = `${Date.now()}${Math.floor(Math.random() * 99999)}`;
   const email = `zwl2-${stamp}@qufox.dev`;
   const username = `zwl2${stamp}`;
-  await request.post(`${API}/auth/signup`, {
+  await verifiedSignup(request, {
     headers: { origin: ORIGIN },
     data: { email, username, password: PW },
   });

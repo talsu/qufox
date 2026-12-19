@@ -167,9 +167,9 @@ function DesktopShell(): JSX.Element {
         />
       ) : (
         <main className="qf-empty flex-1">
-          <div className="qf-empty__title">
+          <h1 className="qf-empty__title">
             {active ? '채널을 선택하세요.' : '워크스페이스를 선택하세요.'}
-          </div>
+          </h1>
           <div className="qf-empty__body">
             좌측 사이드바에서 {active ? '채널' : '워크스페이스'}을(를) 선택해 대화를 시작하세요.
           </div>

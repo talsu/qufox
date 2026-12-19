@@ -26,6 +26,7 @@ test.setTimeout(60_000);
 
 test('banner DOM render: normal/offline/online + single-mount (task-041 B-1)', async ({ page }) => {
   await page.goto('/login');
+  await expect(page.getByTestId('login-email')).toBeVisible();
 
   // 1. normal — banner absent
   await expect(page.getByTestId('connection-banner')).toHaveCount(0);

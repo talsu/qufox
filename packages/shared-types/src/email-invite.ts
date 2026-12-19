@@ -96,8 +96,8 @@ export type AcceptEmailInviteResponse = z.infer<typeof AcceptEmailInviteResponse
 
 // FR-W18: 보류 초대 1건(관리 목록 행). tokenHash 는 절대 응답에 싣지 않는다(평문/해시 모두 비노출).
 export const PendingInviteSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.guid(),
+  workspaceId: z.guid(),
   email: z.string().email(),
   role: WorkspaceRoleSchema,
   expiresAt: z.string().datetime(),
@@ -105,7 +105,7 @@ export const PendingInviteSchema = z.object({
   createdAt: z.string().datetime(),
   // 서버가 계산해 내려주는 파생 — 만료/취소/수락 여부를 FE 가 재계산하지 않게 한다.
   expired: z.boolean(),
-  invitedBy: z.object({ id: z.string().uuid(), username: z.string() }).nullable().optional(),
+  invitedBy: z.object({ id: z.guid(), username: z.string() }).nullable().optional(),
 });
 export type PendingInvite = z.infer<typeof PendingInviteSchema>;
 
