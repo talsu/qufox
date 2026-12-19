@@ -114,10 +114,13 @@ function instrumentRedis(client: Redis, metrics: MetricsService): void {
     // `cmd.promise` resolves when the server responds; fall back to
     // `result` for older ioredis versions.
     const settle = cmd?.promise ?? result;
-    void Promise.resolve(settle).finally(() => {
+    // Observe either outcome without re-throwing into a detached finally() promise.
+    // The original command still rejects for its caller.
+    const observe = (): void => {
       const durationSec = Number(process.hrtime.bigint() - start) / 1e9;
       metrics.redisCommandDurationSeconds.labels(label).observe(durationSec);
-    });
+    };
+    void Promise.resolve(settle).then(observe, observe);
     return result;
   };
 }
