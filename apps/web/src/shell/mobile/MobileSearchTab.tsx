@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { matchPath, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMyWorkspaces } from '../../features/workspaces/useWorkspaces';
 import { useSearch } from '../../features/search/useSearch';
 // 071-M4 (FR-S13 게이트 정렬): 종전 로컬 2자 게이트는 공유 게이트(3자 또는 수식어)와
@@ -41,13 +41,18 @@ export function MobileSearchTab(): JSX.Element {
   // 071-M4 (FR-S07 복귀 AC): 확정 쿼리를 ?q= 에 동기화해 Jump 후 브라우저 back
   // 으로 복귀했을 때 검색어/결과가 복원되게 한다(종전엔 state 전용이라 소실).
   useEffect(() => {
+    const next = input.trim();
+    if (next === initialQ && next === q) return;
+    const source = window.location.href;
     const t = window.setTimeout(() => {
-      const next = input.trim();
+      // BrowserRouter can change history before React unmounts this tab.
+      if (window.location.href !== source || !matchPath('/search', window.location.pathname))
+        return;
       setQ(next);
       setSp(next ? { q: next } : {}, { replace: true });
     }, 300);
     return () => window.clearTimeout(t);
-  }, [input, setSp]);
+  }, [input, initialQ, q, setSp]);
 
   const allowed = isSearchQueryAllowed(q);
   const { data, isFetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useSearch({
