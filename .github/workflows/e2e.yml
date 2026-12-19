@@ -29,6 +29,8 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      # Playwright imports runtime constants outside the Docker build.
+      - run: pnpm --filter @qufox/shared-types build
 
       - run: pnpm --filter @qufox/api exec prisma generate
 
