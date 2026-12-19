@@ -1,4 +1,4 @@
-import { Logger, Optional, type OnModuleDestroy } from '@nestjs/common';
+import { Logger, Optional, type OnApplicationShutdown, type OnModuleDestroy } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
@@ -87,7 +87,12 @@ type SocketState = {
   maxHttpBufferSize: 1024 * 1024,
 })
 export class RealtimeGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
+  implements
+    OnGatewayInit,
+    OnGatewayConnection,
+    OnGatewayDisconnect,
+    OnModuleDestroy,
+    OnApplicationShutdown
 {
   private readonly logger = new Logger(RealtimeGateway.name);
   @WebSocketServer() server!: Server;
@@ -99,6 +104,8 @@ export class RealtimeGateway
   // when the idle membership actually changed (avoids a 30s broadcast storm).
   private readonly lastIdleSet = new Map<string, string>();
   private idleSweepTimer: NodeJS.Timeout | null = null;
+  private readonly disconnects = new Set<Promise<void>>();
+  private shuttingDown = false;
 
   // S26 (FR-RT-12): per-socket presence:subscribe burst limiter. Channel-switch
   // bursts resend the subscribe list; we keep a sliding window of recent
@@ -211,12 +218,21 @@ export class RealtimeGateway
   }
 
   onModuleDestroy(): void {
+    this.shuttingDown = true;
     if (this.idleSweepTimer) {
       clearInterval(this.idleSweepTimer);
       this.idleSweepTimer = null;
     }
     // S32 (FR-RT-08): node-local batch 타이머를 모두 해제(프로세스 종료/HMR leak 방지).
     this.typingFanout?.dispose();
+    this.typingFanout = null;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    // Socket.IO has now closed all sockets, but Nest's event subscription
+    // does not await asynchronous disconnect handlers. Each handler logs
+    // its own failure, including those that settle before this hook runs.
+    await Promise.allSettled(this.disconnects);
   }
 
   async handleConnection(client: Socket): Promise<void> {
@@ -419,6 +435,18 @@ export class RealtimeGateway
   }
 
   async handleDisconnect(client: Socket, reason?: string): Promise<void> {
+    const cleanup = this.cleanupSocket(client, reason);
+    this.disconnects.add(cleanup);
+    try {
+      await cleanup;
+    } catch {
+      this.logger.warn('[ws] socket disconnect cleanup failed');
+    } finally {
+      this.disconnects.delete(cleanup);
+    }
+  }
+
+  private async cleanupSocket(client: Socket, reason?: string): Promise<void> {
     const state = client.data.state as SocketState | undefined;
     this.metrics?.wsConnectionsActive.dec();
     this.metrics?.wsDisconnectionsTotal
@@ -436,7 +464,12 @@ export class RealtimeGateway
     // window cancels this timer (see handleConnection). If it elapses, finalize
     // OFFLINE + broadcast per workspace. Multi-device (FR-RT-11): other live
     // sessions keep lastSessionGone false → user stays ONLINE, no timer.
-    if (lastSessionGone) {
+    // Check shutdown after the Redis read: module destruction may have
+    // cleared the grace timers while the command was in flight.
+    const armedEpoch = lastSessionGone
+      ? await this.presence.currentGraceEpoch(state.user.userId)
+      : undefined;
+    if (armedEpoch !== undefined && !this.shuttingDown) {
       const { userId } = state.user;
       const wsIds = [...state.workspaceIds];
       // S25 fix-forward(B2): capture the grace epoch at arm time. A reconnect —
@@ -444,7 +477,6 @@ export class RealtimeGateway
       // timer fires finalizeOffline aborts on an epoch mismatch. This is the
       // cross-node complement to the process-local cancel() in handleConnection,
       // which only fires on the node that armed the timer.
-      const armedEpoch = await this.presence.currentGraceEpoch(userId);
       this.graceTimers.arm(userId, this.offlineGraceMs(), async () => {
         const { goneFrom } = await this.presence.finalizeOffline(userId, wsIds, armedEpoch);
         // S27 (FR-P10): the user actually went OFFLINE (grace elapsed without a

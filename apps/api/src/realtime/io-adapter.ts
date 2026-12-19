@@ -28,8 +28,9 @@ type AdapterFactory = ReturnType<typeof createAdapter> | ReturnType<typeof creat
 const USE_SHARDED = true;
 
 export class RedisIoAdapter extends IoAdapter {
-  private readonly logger = new Logger(RedisIoAdapter.name);
+  private readonly adapterLogger = new Logger(RedisIoAdapter.name);
   private adapterConstructor: AdapterFactory | null = null;
+  private clients: Redis[] = [];
 
   constructor(private readonly app: INestApplicationContext) {
     super(app);
@@ -44,19 +45,45 @@ export class RedisIoAdapter extends IoAdapter {
     // map is keyed by the un-prefixed channel → inbound lookups miss and
     // cross-node delivery silently drops. Clear the prefix on the duplicated
     // pub/sub pair so both standard and sharded adapters route correctly.
-    const pubClient = base.duplicate({ keyPrefix: '' });
-    const subClient = base.duplicate({ keyPrefix: '' });
+    // The adapter issues SUNSUBSCRIBE without awaiting ioredis. Send the
+    // commands directly so QUIT cannot overtake a deferred auto-pipeline.
+    const options = { keyPrefix: '', enableAutoPipelining: false };
+    const pubClient = base.duplicate(options);
+    const subClient = base.duplicate(options);
+    this.clients = [pubClient, subClient];
     // `ping()` returns only after the connection is ready — simpler and
     // race-proof vs listening for the `ready` event which can fire before
     // our listener is registered.
     await Promise.all([pubClient.ping(), subClient.ping()]);
     if (USE_SHARDED) {
       this.adapterConstructor = createShardedAdapter(pubClient, subClient);
-      this.logger.log('[realtime] redis adapter connected (sharded pub/sub mode, Redis 7)');
+      this.adapterLogger.log('[realtime] redis adapter connected (sharded pub/sub mode, Redis 7)');
     } else {
       this.adapterConstructor = createAdapter(pubClient, subClient);
-      this.logger.log('[realtime] redis adapter connected (standard pub/sub mode)');
+      this.adapterLogger.log('[realtime] redis adapter connected (standard pub/sub mode)');
     }
+  }
+
+  override async dispose(): Promise<void> {
+    // Nest disposes the adapter once all Socket.IO namespaces have closed.
+    const clients = this.clients;
+    this.clients = [];
+    this.adapterConstructor = null;
+    await Promise.all(
+      clients.map(async (client) => {
+        try {
+          await client.quit();
+        } catch {
+          this.adapterLogger.warn('[realtime] Redis adapter QUIT failed; forcing disconnect');
+          try {
+            client.disconnect();
+          } catch {
+            this.adapterLogger.warn('[realtime] Redis adapter disconnect failed');
+          }
+        }
+      }),
+    );
+    await super.dispose();
   }
 
   override createIOServer(port: number, options?: ServerOptions): unknown {
