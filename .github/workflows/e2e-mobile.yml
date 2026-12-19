@@ -14,7 +14,7 @@ on:
 
 jobs:
   e2e-mobile:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.58 supports Noble, not Ubuntu 26.04.
     timeout-minutes: 55
     env:
       COMPOSE_FILE: docker-compose.test.yml
