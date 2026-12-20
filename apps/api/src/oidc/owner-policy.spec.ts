@@ -9,6 +9,10 @@ const other = '22222222-2222-4222-8222-222222222222';
 const web = 'hermes-lab-web';
 const desktop = 'hermes-lab-desktop';
 const callback = 'https://rp.example.test/callback';
+const production = [
+  ['hermes-owner-web', 'https://hermes.qufox.com/auth/callback'],
+  ['hermes-owner-desktop', 'https://hermes-desktop.qufox.com/auth/callback'],
+];
 function fixture(clientId = web) {
   const user = {
     id: owner,
@@ -49,6 +53,32 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 describe('Hermes owner', () => {
+  it.each(production)('%s 비소유자 관리자는 거부하고 소유자만 갱신합니다', async (id, uri) => {
+    const { service, client, user } = fixture(id);
+    client.redirectUris = [uri];
+    user.id = other;
+    expect(await service.isApproved(id, other)).toBe(false);
+    const { exchange, refresh } = await session(id, uri);
+    const result = await exchange().expect(200);
+    const renewed = await refresh(result.body.refresh_token).expect(200);
+    expect(renewed.body.refresh_token).toBeTruthy();
+    vi.stubEnv('SSO_HERMES_OWNER_SUB', other);
+    await refresh(renewed.body.refresh_token).expect(400);
+  });
+  it.each(production)('%s 전용 callback 한 개만 허용합니다', async (id, uri) => {
+    const { service, client } = fixture(id);
+    for (const uris of [
+      ...production.filter(([key]) => key !== id).map(([, otherUri]) => [otherUri]),
+      [uri + '/'],
+      [uri + '?x=1'],
+      [uri, callback],
+      ['http://127.0.0.1:32891/callback'],
+    ]) {
+      client.redirectUris = uris;
+      expect(await service['loadClients']()).toEqual([]);
+      expect(await service.isApproved(id, owner)).toBe(false);
+    }
+  });
   it.each([web, desktop])('%s 관리자, 공개 접근, 승인 행보다 sub가 우선합니다', async (id) => {
     const { service, prisma } = fixture(id);
     expect(await service.isApproved(id, other)).toBe(false);
@@ -156,6 +186,7 @@ async function pending(clientId = web, uri = callback) {
   expect(page.headers['cache-control']).toContain('no-store');
   expect(page.text).toContain('30일');
   expect(page.text).toContain(clientId);
+  expect(page.text).toContain(clientId.endsWith('-web') ? 'Hermes 웹' : 'Hermes Desktop');
   const post = (decision: string, origin = 'http://localhost', uid = route.split('/').pop()) =>
     agent
       .post(route + '/owner-consent')

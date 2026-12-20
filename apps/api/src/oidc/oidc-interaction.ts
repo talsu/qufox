@@ -196,7 +196,8 @@ export function renderNotApproved(clientId: string, reloginUri: string): string 
 }
 
 function renderOwnerConsent(uid: string, client: string): string {
-  const product = client === 'hermes-lab-web' ? 'Hermes 웹' : 'Hermes Desktop';
+  const product =
+    client === 'hermes-lab-web' || client === 'hermes-owner-web' ? 'Hermes 웹' : 'Hermes Desktop';
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로그인 유지 · Qufox</title>
   <link rel="stylesheet" href="https://design.qufox.com/tokens.css"><link rel="stylesheet" href="https://design.qufox.com/components.css"></head>
   <body style="display:grid;place-items:center;min-height:100vh;background:var(--bg-app);padding:var(--s-5)"><main class="qf-card" style="max-width:28rem;padding:var(--s-6)">

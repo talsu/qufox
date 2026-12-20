@@ -1,8 +1,13 @@
 import type { OAuthClient } from '@prisma/client';
 
+const productionCallbacks = new Map([
+  ['hermes-owner-web', 'https://hermes.qufox.com/auth/callback'],
+  ['hermes-owner-desktop', 'https://hermes-desktop.qufox.com/auth/callback'],
+]);
+
 // 보호 대상은 설정 누락 시에도 일반 ACL로 돌아가지 않도록 고정합니다.
 export function isOwnerClient(id: string): boolean {
-  return id === 'hermes-lab-web' || id === 'hermes-lab-desktop';
+  return id === 'hermes-lab-web' || id === 'hermes-lab-desktop' || productionCallbacks.has(id);
 }
 
 export function isOwner(sub: string): boolean {
@@ -19,6 +24,8 @@ export function ownerCallback(row: OAuthClient): string | undefined {
   if (!row.enabled || row.clientSecretEnc !== null || !Array.isArray(uris) || uris.length !== 1)
     return undefined;
   const [uri] = uris;
+  const pinned = productionCallbacks.get(row.clientId);
+  if (pinned !== undefined) return uri === pinned ? pinned : undefined;
   if (typeof uri !== 'string' || /[*#\s]/.test(uri) || !URL.canParse(uri)) return undefined;
   const url = new URL(uri);
   if (url.href !== uri || url.username || url.password) return undefined;
