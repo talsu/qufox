@@ -18,6 +18,7 @@ import {
   isOidcEnabled,
   isSsoAdminEmail,
 } from './oidc-config';
+import { isOwner, isOwnerClient, ownerCallback } from './owner-policy';
 import { buildSsoApp } from './oidc-interaction';
 
 // back-channel logout URI 등 서버가 직접 호출하는 URL 의 SSRF 방어. https 스킴 + host 가
@@ -76,6 +77,7 @@ export class OidcProviderService implements OnModuleInit {
       const configuration = await buildConfiguration({
         redis: this.redis,
         loadClients: () => this.loadClients(),
+        loadOwnerCallback: (id) => this.loadOwnerCallback(id),
         loadAccountClaims: (sub) => this.loadAccountClaims(sub),
       });
       const provider = new Provider(issuer, configuration);
@@ -114,7 +116,7 @@ export class OidcProviderService implements OnModuleInit {
 
   /**
    * task-078 P2-acl: 이 user 가 이 client(RP)에 접근 승인됐는가. SSO 관리자
-   * (SSO_ADMIN_EMAILS)는 항상 허용(잠김 방지 + 승인 권한). OAuthClient.metadata.openAccess
+   * (SSO_ADMIN_EMAILS)는 소유자 전용 클라이언트를 제외하고 항상 허용(잠김 방지 + 승인 권한). OAuthClient.metadata.openAccess
    * 가 true 인 enabled client 는 허용목록 없이 이메일 인증된 활성 qufox 계정 모두를 허용한다
    * (가입이 열려 있어 미인증 계정은 허용목록으로만. 처음 쓴 qufox-den 은 10-22 은퇴).
    * 그 외는 OAuthClientAccess 행 필요. 인터랙션(로그인/동의)에서 호출돼 미승인 시 코드/세션
@@ -122,6 +124,15 @@ export class OidcProviderService implements OnModuleInit {
    * 바꿔도 재기동 불요.
    */
   async isApproved(clientId: string, userId: string): Promise<boolean> {
+    if (isOwnerClient(clientId)) {
+      if (!isOwner(userId)) return false;
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, isDeactivated: true },
+      });
+      if (user?.id !== userId || user.isDeactivated !== false) return false;
+      return !!(await this.loadOwnerCallback(clientId));
+    }
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { email: true, emailVerified: true, isDeactivated: true },
@@ -149,10 +160,30 @@ export class OidcProviderService implements OnModuleInit {
     return Boolean(row);
   }
 
+  private async loadOwnerCallback(clientId: string): Promise<string | undefined> {
+    const client = await this.prisma.oAuthClient.findUnique({ where: { clientId } });
+    return client ? ownerCallback(client) : undefined;
+  }
+
   /** OAuthClient(enabled) 표를 oidc-provider client 메타 배열로 변환(부팅 1회). */
   private async loadClients(): Promise<any[]> {
     const rows = await this.prisma.oAuthClient.findMany({ where: { enabled: true } });
-    return rows.map((row) => {
+    return rows.flatMap((row) => {
+      if (isOwnerClient(row.clientId)) {
+        const uri = ownerCallback(row);
+        if (!uri) return [];
+        return [
+          {
+            client_id: row.clientId,
+            application_type: 'web',
+            redirect_uris: [uri],
+            grant_types: ['authorization_code', 'refresh_token'],
+            response_types: ['code'],
+            scope: 'openid profile email offline_access',
+            token_endpoint_auth_method: 'none',
+          },
+        ];
+      }
       const meta = ((row.metadata as Record<string, any> | null) ?? {}) as Record<string, any>;
       const secret = row.clientSecretEnc ? this.crypto.decrypt(row.clientSecretEnc) : undefined;
       const isPublic = !secret;
@@ -187,7 +218,7 @@ export class OidcProviderService implements OnModuleInit {
           );
         }
       }
-      return client;
+      return [client];
     });
   }
 

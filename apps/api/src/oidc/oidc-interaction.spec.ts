@@ -164,3 +164,16 @@ it('requires the passkey before OIDC completion and rechecks client approval', a
   expect(approved).toHaveBeenCalledWith('skulk', 'user-1');
   expect(finished).toEqual([{ login: { accountId: 'user-1' } }]);
 });
+it('계정 없는 동의 요청에는 grant를 발급하지 않습니다', async () => {
+  const { provider, finished, grants } = makeProvider('consent');
+  const details = await provider.interactionDetails();
+  provider.interactionDetails.mockResolvedValue({
+    ...details,
+    params: { client_id: 'hermes-lab-web' },
+    session: { accountId: '' },
+  });
+  const app = buildSsoApp(provider, {} as AuthService, async () => true);
+  await request(app).get('/interaction/u1').expect(403);
+  expect(finished).toEqual([]);
+  expect(grants).toEqual([]);
+});

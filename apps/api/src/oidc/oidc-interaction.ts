@@ -6,11 +6,12 @@
 //
 // 로그인은 qufox 의 AuthService.verifyCredentials 를 그대로 호출한다 — IP/email rate-limit,
 // 계정 잠금, argon2, deactivation 차단을 전부 재사용하되 *qufox refresh 세션은 만들지 않는다*
-// (RP 가 자체 세션을 가짐). 동의는 first-party 신뢰 클라이언트라 자동 grant 한다.
+// (RP 가 자체 세션을 가짐). Hermes의 로그인 유지 요청은 소유자의 명시적 동의가 필요합니다.
 //
 // CSRF 는 oidc-provider 의 interaction 쿠키(sso_interaction)로 보호된다 — interactionDetails
 // 가 그 쿠키로 POST 를 해당 interaction 에 묶는다.
 import express from 'express';
+import { ownerAuthorizationUrl, ownerOffline } from './owner-policy';
 import type { Router, Request, Response } from 'express';
 import type { AuthService } from '../auth/auth.service';
 import { DomainError } from '../common/errors/domain-error';
@@ -194,18 +195,32 @@ export function renderNotApproved(clientId: string, reloginUri: string): string 
 </html>`;
 }
 
-async function autoGrantConsent(
+function renderOwnerConsent(uid: string, client: string): string {
+  const product = client === 'hermes-lab-web' ? 'Hermes 웹' : 'Hermes Desktop';
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로그인 유지 · Qufox</title>
+  <link rel="stylesheet" href="https://design.qufox.com/tokens.css"><link rel="stylesheet" href="https://design.qufox.com/components.css"></head>
+  <body style="display:grid;place-items:center;min-height:100vh;background:var(--bg-app);padding:var(--s-5)"><main class="qf-card" style="max-width:28rem;padding:var(--s-6)">
+  <h1 style="font-size:var(--fs-20)">${product} 로그인을 유지할까요?</h1><p>${escapeHtml(client)}</p>
+  <p>이 기기에서 최대 30일 동안 다시 로그인하지 않고 대화 기록과 도구, 터미널에 접근할 수 있습니다. 본인이 사용하는 기기에서만 허용하세요.</p>
+  <form method="post" action="/interaction/${encodeURIComponent(uid)}/owner-consent"><input type="hidden" name="uid" value="${escapeHtml(uid)}">
+  <button type="submit" class="qf-btn" name="decision" value="deny">로그인 취소</button>
+  <button type="submit" class="qf-btn qf-btn--primary" name="decision" value="allow">로그인 유지 허용</button></form></main></body></html>`;
+}
+
+async function saveConsent(
   provider: any,
   req: Request,
   res: Response,
   details: any,
 ): Promise<void> {
   const { prompt, params, session, grantId } = details;
-  // first-party 신뢰 클라이언트 — 요청 scope/claim 을 자동 허용한다(동의 화면 생략).
-  let grant: any = grantId ? await provider.Grant.find(grantId) : undefined;
+  // 승인한 로그인마다 별도 grant를 만들어 갱신 수명과 폐기 범위를 분리합니다.
+  const offline = ownerOffline(params.client_id, params.scope);
+  let grant: any = grantId && !offline ? await provider.Grant.find(grantId) : undefined;
   if (!grant) {
     grant = new provider.Grant({ accountId: session?.accountId, clientId: params.client_id });
   }
+  if (offline) grant.addOIDCScope(params.scope);
   const d = prompt.details ?? {};
   if (d.missingOIDCScope) {
     grant.addOIDCScope((d.missingOIDCScope as string[]).join(' '));
@@ -253,14 +268,28 @@ export function buildInteractionRouter(
       if (prompt.name === 'consent') {
         // ★P2-acl: 로그인 프롬프트가 생략된(이미 IdP 세션 보유) 사용자도 여기서 인가 확인.
         const sub = details.session?.accountId;
-        if (sub && !(await isApproved(params.client_id, sub))) {
+        if (!sub || !(await isApproved(params.client_id, sub))) {
           res.status(403);
           res.set('content-type', 'text/html; charset=utf-8');
           res.set('cache-control', 'no-store');
           res.end(renderNotApproved(params.client_id, reloginUriFor(details)));
           return;
         }
-        await autoGrantConsent(provider, req, res, details);
+        if (ownerOffline(params.client_id, params.scope)) {
+          if (!details.uid || details.uid !== req.params.uid) {
+            res.sendStatus(403);
+            return;
+          }
+          res.set('Cache-Control', 'no-store');
+          res.set('Referrer-Policy', 'same-origin');
+          res.set(
+            'Content-Security-Policy',
+            "default-src 'none'; style-src 'unsafe-inline' https://design.qufox.com; frame-ancestors 'none'; base-uri 'none'",
+          );
+          res.type('html').send(renderOwnerConsent(details.uid, params.client_id));
+          return;
+        }
+        await saveConsent(provider, req, res, details);
         return;
       }
       res.status(400).end(`unsupported interaction prompt: ${escapeHtml(String(prompt.name))}`);
@@ -272,6 +301,46 @@ export function buildInteractionRouter(
     }
   });
 
+  router.post('/interaction/:uid/owner-consent', parseForm, async (req: Request, res: Response) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      if (
+        !req.is('application/x-www-form-urlencoded') ||
+        req.get('origin') !== new URL(provider.issuer).origin ||
+        !req.body?.uid ||
+        req.body.uid !== req.params.uid ||
+        !['allow', 'deny'].includes(req.body.decision)
+      ) {
+        res.sendStatus(403);
+        return;
+      }
+      const details = await provider.interactionDetails(req, res);
+      const id = details.params.client_id;
+      const sub = details.session?.accountId;
+      if (
+        details.uid !== req.params.uid ||
+        details.prompt.name !== 'consent' ||
+        !ownerOffline(id, details.params.scope) ||
+        !sub ||
+        !(await isApproved(id, sub))
+      ) {
+        res.sendStatus(403);
+        return;
+      }
+      if (req.body.decision === 'deny') {
+        await provider.interactionFinished(
+          req,
+          res,
+          { error: 'access_denied', error_description: 'Consent declined' },
+          { mergeWithLastSubmission: false },
+        );
+        return;
+      }
+      await saveConsent(provider, req, res, details);
+    } catch {
+      if (!res.headersSent) res.sendStatus(403);
+    }
+  });
   router.post('/interaction/:uid/login', parseForm, async (req: Request, res: Response) => {
     try {
       const details = await provider.interactionDetails(req, res);
@@ -354,6 +423,10 @@ export function buildSsoApp(
     res.set('X-Frame-Options', 'DENY');
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'no-referrer');
+    next();
+  });
+  app.use((req: Request, _res: Response, next: () => void) => {
+    if (req.method === 'GET') req.url = ownerAuthorizationUrl(req.url);
     next();
   });
   app.use(buildInteractionRouter(provider, authService, isApproved));

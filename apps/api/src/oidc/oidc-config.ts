@@ -4,6 +4,7 @@
 // P0 에서 생성해 .env.prod(env_file)에 base64 1줄로 넣어둔 SSO_JWT_PRIVATE_KEY_B64(PKCS#8
 // PEM RSA2048)에서 jose 로 JWK 로 변환한다. 공개키는 oidc-provider 가 JWKS 로 노출한다.
 // 휘발성 저장은 Redis 어댑터, durable RP 메타는 OAuthClient 표(부팅 시 로드).
+import { isOwner, isOwnerClient, OWNER_TTL } from './owner-policy';
 import { makeRedisAdapter } from './redis-adapter';
 import { esmImport } from './esm';
 import type { Redis } from 'ioredis';
@@ -44,6 +45,7 @@ export function idTokenTtl(
 
 export interface OidcDeps {
   redis: Redis;
+  loadOwnerCallback?: (_clientId: string) => Promise<string | undefined>;
   loadClients: () => Promise<any[]>;
   loadAccountClaims: (sub: string) => Promise<Record<string, any> | null>;
 }
@@ -52,7 +54,7 @@ export function isOidcEnabled(): boolean {
   return Boolean((process.env.SSO_ISSUER ?? '').trim());
 }
 
-// task-078 P2-acl: SSO 관리자(=RP 접근 승인 권한 + 모든 RP 항상 허용). SSO_ADMIN_EMAILS(쉼표
+// task-078 P2-acl: SSO 관리자(=RP 접근 승인 권한 + 소유자 전용 외 RP 허용). SSO_ADMIN_EMAILS(쉼표
 // 구분, 대소문자 무시). 운영자 잠김 방지 + 승인 게이트 관리 주체.
 export function ssoAdminEmails(): string[] {
   return (process.env.SSO_ADMIN_EMAILS ?? '')
@@ -176,9 +178,15 @@ export async function buildConfiguration(deps: OidcDeps): Promise<Record<string,
     ttl: {
       AccessToken: ACCESS_TTL,
       IdToken: idTokenTtl,
-      RefreshToken: REFRESH_TTL,
+      RefreshToken: (_ctx: unknown, token: { clientId: string; iiat: number }) =>
+        isOwnerClient(token.clientId)
+          ? Math.max(1, token.iiat + OWNER_TTL - Math.floor(Date.now() / 1000))
+          : REFRESH_TTL,
       Session: REFRESH_TTL,
-      Grant: REFRESH_TTL,
+      Grant: (_ctx: unknown, grant: { clientId: string; getOIDCScope(): string }) =>
+        isOwnerClient(grant.clientId) && grant.getOIDCScope().split(' ').includes('offline_access')
+          ? OWNER_TTL
+          : REFRESH_TTL,
       Interaction: 600,
       AuthorizationCode: 60,
     },
@@ -189,17 +197,76 @@ export async function buildConfiguration(deps: OidcDeps): Promise<Record<string,
       },
     },
     // sub → id_token/userinfo 클레임. 비활성 계정/미존재는 undefined → 계정 없음 처리.
-    async findAccount(_ctx: any, sub: string): Promise<any> {
+    // 세션 재사용(무인 동의 포함), 코드 교환, 갱신, userinfo 모두 통과하는 지점입니다.
+    async findAccount(
+      ctx: {
+        oidc: {
+          client?: { clientId: string; redirectUris: string[] };
+          params?: { grant_type?: string; redirect_uri?: string };
+        };
+      },
+      sub: string,
+      source?: {
+        clientId: string;
+        redirectUri?: string;
+        codeChallenge?: string;
+        codeChallengeMethod?: string;
+      },
+    ): Promise<any> {
+      const { client, params } = ctx.oidc;
+      if (!client?.clientId || (source && source.clientId !== client.clientId)) return undefined;
+      const protectedClient = isOwnerClient(client.clientId);
+      const deny = async (): Promise<undefined> => {
+        // 미인증으로 계속 진행하면 기존 세션의 grant가 없는 상태로 동의 검사에 진입합니다.
+        if (!source && protectedClient) {
+          const { errors } = await esmImport('oidc-provider');
+          throw new errors.AccessDenied();
+        }
+        return undefined;
+      };
+      if (protectedClient) {
+        if (!isOwner(sub)) return deny();
+        const uri = await deps.loadOwnerCallback?.(client.clientId);
+        if (!uri || client.redirectUris.length !== 1 || client.redirectUris[0] !== uri)
+          return deny();
+        if (
+          params?.grant_type === 'authorization_code' &&
+          (params.redirect_uri !== uri ||
+            source?.redirectUri !== uri ||
+            !source.codeChallenge ||
+            source.codeChallengeMethod !== 'S256')
+        )
+          return undefined;
+      }
       const claims = await deps.loadAccountClaims(sub);
       if (!claims) {
-        return undefined;
+        return deny();
       }
       return {
         accountId: sub,
         async claims(): Promise<Record<string, any>> {
-          return { sub, ...claims };
+          return { ...claims, sub };
         },
       };
+    },
+    // provider가 단일 URI를 자동 보충하므로 원본 요청에도 같은 값이 있는지 검사합니다.
+    extraParams: {
+      async redirect_uri(
+        ctx: {
+          method: string;
+          query: { redirect_uri?: unknown };
+          oidc: { body?: { redirect_uri?: unknown } };
+        },
+        uri: string,
+        client: { clientId: string },
+      ): Promise<void> {
+        if (!isOwnerClient(client.clientId)) return;
+        const raw = ctx.method === 'POST' ? ctx.oidc.body : ctx.query;
+        if (!uri || raw?.redirect_uri !== uri) {
+          const { errors } = await esmImport('oidc-provider');
+          throw new errors.InvalidRequest('explicit redirect_uri required');
+        }
+      },
     },
     pkce: { required: (): boolean => true },
   };
