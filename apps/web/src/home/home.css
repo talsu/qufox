@@ -82,7 +82,6 @@ a:focus-visible {
   border-radius: 22%;
 }
 .home-intro p a,
-.home-note a,
 .home-contact a {
   color: var(--link);
   text-decoration: underline;
@@ -142,7 +141,10 @@ a:focus-visible {
 .home-service li::marker {
   color: var(--accent-text);
 }
-.home-service .qf-btn {
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
   margin-top: auto;
 }
 .home-service__body .home-note {
@@ -211,7 +213,10 @@ a:focus-visible {
   .home-service__body {
     padding: var(--s-6);
   }
-  .home-service .qf-btn {
+  .home-actions {
     width: 100%;
+  }
+  .home-actions .qf-btn {
+    flex: 1;
   }
 }

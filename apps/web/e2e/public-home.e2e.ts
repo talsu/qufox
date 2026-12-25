@@ -145,6 +145,12 @@ for (const colorScheme of ['dark', 'light'] as const)
         );
         expect(cards).toHaveLength(3);
         expect(new Set(cards.map((c) => c.width)).size).toBe(1);
+        // Den의 두 단추(웹, App Store)는 어느 폭에서나 한 줄에 놓인다.
+        const den = await page
+          .locator('#den .qf-btn')
+          .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+        expect(den).toHaveLength(2);
+        expect(den[0]).toBe(den[1]);
         if (width === 1440) expect(new Set(cards.map((c) => c.button)).size).toBe(1);
       }
       const result = await new AxeBuilder({ page }).analyze();
