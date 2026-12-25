@@ -1,0 +1,158 @@
+<!doctype html>
+<!-- 로그인하지 않은 방문자가 보는 공개 첫 페이지. 메신저 앱(index.html)과 코드를 나누지 않는다.
+     한국어 home.html(주소 /), 영어 en.html(주소 /en)의 구성은 늘 같게 고친다.
+     누구에게 무엇을 줄지는 nginx.conf가 정한다. 배경: docs/tasks/080-public-home.md -->
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Qufox | Apps and web services</title>
+    <meta
+      name="description"
+      content="Qufox makes apps and web services. We run Qufox Messenger for group conversations and Den for sharing locations with family."
+    />
+    <link rel="canonical" href="https://qufox.com/en" />
+    <link rel="alternate" hreflang="ko" href="https://qufox.com/" />
+    <link rel="alternate" hreflang="en" href="https://qufox.com/en" />
+    <link rel="alternate" hreflang="x-default" href="https://qufox.com/" />
+    <script>
+      (function (root) {
+        var pick = 'system';
+        try {
+          pick = localStorage.getItem('qufox:theme') || pick;
+        } catch (e) {}
+        if (pick !== 'light' && pick !== 'dark')
+          pick = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        root.dataset.theme = pick;
+        root.style.colorScheme = pick;
+      })(document.documentElement);
+    </script>
+    <link rel="stylesheet" href="https://design.qufox.com/fonts/brand-fonts.css" />
+    <link rel="preconnect" href="https://design.qufox.com" />
+    <link rel="stylesheet" href="https://design.qufox.com/tokens.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/components.css" />
+    <link rel="stylesheet" href="/src/home/home.css" />
+
+    <link rel="icon" href="/brand-assets/png/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/brand-assets/png/favicon-16.png" sizes="16x16" type="image/png" />
+    <link rel="icon" href="/brand-assets/svg/fox-symbol-dark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/brand-assets/png/apple-touch-icon.png" />
+    <link rel="manifest" href="/brand-assets/site.webmanifest" />
+    <meta name="theme-color" content="#1E1B4B" />
+
+    <meta property="og:site_name" content="Qufox" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://qufox.com/en" />
+    <meta property="og:title" content="Qufox | Apps and web services" />
+    <meta
+      property="og:description"
+      content="Qufox makes apps and web services. We run Qufox Messenger for group conversations and Den for sharing locations with family."
+    />
+    <meta property="og:image" content="https://qufox.com/brand-assets/png/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <header class="qf-navbar home-bar">
+      <a class="qf-navbar__brand home-brand" href="/en">
+        <img src="/brand-assets/svg/fox-symbol-dark.svg" width="32" height="32" alt="" />Qufox
+      </a>
+      <div class="qf-navbar__spacer"></div>
+      <nav class="qf-navbar__nav" aria-label="Language">
+        <a class="qf-navbar__link" lang="ko" hreflang="ko" href="/">한국어</a>
+        <a class="qf-navbar__link" lang="en" hreflang="en" href="/en" aria-current="page"
+          >English</a
+        >
+      </nav>
+      <a class="qf-btn qf-btn--secondary qf-btn--touch" href="/login">Log in</a>
+    </header>
+
+    <main>
+      <section class="qf-container qf-container--wide home-intro">
+        <div>
+          <h1>Qufox makes apps and web services</h1>
+          <p>
+            We currently run two services: <a href="#messenger">Qufox Messenger</a>, for real-time
+            group conversations, and <a href="#den">Den</a>, for sharing locations with family.
+          </p>
+        </div>
+        <img src="/brand-assets/svg/fox-symbol-dark.svg" width="160" height="160" alt="" />
+      </section>
+
+      <section class="qf-container qf-container--wide home-services" aria-label="Main services">
+        <article class="qf-card home-service" id="messenger" aria-labelledby="messenger-name">
+          <div class="home-screen">
+            <img
+              src="/src/home/img/messenger-en.webp"
+              width="770"
+              height="1672"
+              alt="A messenger channel where friends plan a hike, with reactions and replies on messages."
+            />
+          </div>
+          <div class="home-service__body">
+            <h2 id="messenger-name">Qufox Messenger</h2>
+            <p>
+              Create a workspace for your group or team and talk in real time, with a channel for
+              each topic.
+            </p>
+            <ul>
+              <li>Channels, direct messages and group DMs</li>
+              <li>Threads that keep replies to a message together</li>
+              <li>File attachments and message search</li>
+            </ul>
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="/login">Open Messenger</a>
+            <p class="home-note">Works in your browser, no invitation needed. In Korean only.</p>
+          </div>
+        </article>
+
+        <article class="qf-card home-service" id="den" aria-labelledby="den-name">
+          <div class="home-screen">
+            <img
+              src="/src/home/img/den-en.webp"
+              width="770"
+              height="1673"
+              alt="Den showing where family members are, on a map and in a list"
+            />
+          </div>
+          <div class="home-service__body">
+            <h2 id="den-name">Den</h2>
+            <p>Share locations with your family and look back at your day on a map.</p>
+            <ul>
+              <li>Alerts when family arrives at a saved place</li>
+              <li>Your route and stops for the day, in order</li>
+              <li>You choose who can see you and when to pause</li>
+            </ul>
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="https://den.qufox.com/en"
+              >Open Den</a
+            >
+            <p class="home-note">
+              Use it on the web or get the app on the
+              <a href="https://apps.apple.com/app/id6825101724">App Store</a>.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="qf-container qf-container--wide home-contact" aria-labelledby="contact">
+        <h2 id="contact">Contact</h2>
+        <p>Email us with any questions about Qufox or our services.</p>
+        <p><a href="mailto:contact@qufox.com">contact@qufox.com</a></p>
+      </section>
+    </main>
+
+    <footer class="qf-container qf-container--wide qf-footer home-footer">
+      <dl class="qf-dl">
+        <dt>Business name</dt>
+        <dd>Qufox</dd>
+        <dt>Registration no. (Korea)</dt>
+        <dd>862-29-02130</dd>
+        <dt>Email</dt>
+        <dd>contact@qufox.com</dd>
+      </dl>
+      <ul class="qf-footer__links">
+        <li><a href="https://den.qufox.com/en/terms">Den Terms of Service</a></li>
+        <li><a href="https://den.qufox.com/en/privacy">Den Privacy Policy</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>

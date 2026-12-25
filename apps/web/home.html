@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- 로그인하지 않은 방문자가 보는 공개 첫 페이지. 메신저 앱(index.html)과 코드를 나누지 않는다.
+     한국어 home.html(주소 /), 영어 en.html(주소 /en)의 구성은 늘 같게 고친다.
+     누구에게 무엇을 줄지는 nginx.conf가 정한다. 배경: docs/tasks/080-public-home.md -->
+<html lang="ko" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>큐폭스(Qufox) | 앱과 웹 서비스</title>
+    <meta
+      name="description"
+      content="큐폭스는 앱과 웹 서비스를 만듭니다. 여럿이 대화하는 Qufox 메신저와 가족과 위치를 나누는 Den을 운영합니다."
+    />
+    <link rel="canonical" href="https://qufox.com/" />
+    <link rel="alternate" hreflang="ko" href="https://qufox.com/" />
+    <link rel="alternate" hreflang="en" href="https://qufox.com/en" />
+    <link rel="alternate" hreflang="x-default" href="https://qufox.com/" />
+    <script>
+      // 다른 사이트의 링크로 들어오면 브라우저가 로그인 쿠키(SameSite=Strict)를 보내지 않아 서버가
+      // 로그인한 사람을 알아보지 못한다. 이 브라우저에서 메신저를 쓰던 사람이면 앱으로 다시 보낸다.
+      // /?home은 앱이 세션 만료를 확인하고 돌려보낸 주소라서 여기에 머문다.
+      (function () {
+        if (location.pathname !== '/') return;
+        var signedIn = false;
+        try {
+          signedIn = localStorage.getItem('qufox:signed-in') === '1';
+        } catch (e) {}
+        if (location.search === '?home') history.replaceState(null, '', '/' + location.hash);
+        else if (signedIn) {
+          document.documentElement.hidden = true;
+          location.replace('/?app');
+        }
+      })();
+    </script>
+    <script>
+      (function (root) {
+        var pick = 'system';
+        try {
+          pick = localStorage.getItem('qufox:theme') || pick;
+        } catch (e) {}
+        if (pick !== 'light' && pick !== 'dark')
+          pick = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        root.dataset.theme = pick;
+        root.style.colorScheme = pick;
+      })(document.documentElement);
+    </script>
+    <link rel="stylesheet" href="https://design.qufox.com/fonts/brand-fonts.css" />
+    <link rel="preconnect" href="https://design.qufox.com" />
+    <link rel="stylesheet" href="https://design.qufox.com/tokens.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/components.css" />
+    <link rel="stylesheet" href="/src/home/home.css" />
+
+    <link rel="icon" href="/brand-assets/png/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/brand-assets/png/favicon-16.png" sizes="16x16" type="image/png" />
+    <link rel="icon" href="/brand-assets/svg/fox-symbol-dark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/brand-assets/png/apple-touch-icon.png" />
+    <link rel="manifest" href="/brand-assets/site.webmanifest" />
+    <meta name="theme-color" content="#1E1B4B" />
+
+    <meta property="og:site_name" content="Qufox" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:url" content="https://qufox.com/" />
+    <meta property="og:title" content="큐폭스(Qufox) | 앱과 웹 서비스" />
+    <meta
+      property="og:description"
+      content="큐폭스는 앱과 웹 서비스를 만듭니다. 여럿이 대화하는 Qufox 메신저와 가족과 위치를 나누는 Den을 운영합니다."
+    />
+    <meta property="og:image" content="https://qufox.com/brand-assets/png/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <header class="qf-navbar home-bar">
+      <a class="qf-navbar__brand home-brand" href="/">
+        <img src="/brand-assets/svg/fox-symbol-dark.svg" width="32" height="32" alt="" />Qufox
+      </a>
+      <div class="qf-navbar__spacer"></div>
+      <nav class="qf-navbar__nav" aria-label="언어">
+        <a class="qf-navbar__link" lang="ko" hreflang="ko" href="/" aria-current="page">한국어</a>
+        <a class="qf-navbar__link" lang="en" hreflang="en" href="/en">English</a>
+      </nav>
+      <a class="qf-btn qf-btn--secondary qf-btn--touch" href="/login">로그인</a>
+    </header>
+
+    <main>
+      <section class="qf-container qf-container--wide home-intro">
+        <div>
+          <h1>큐폭스는 앱과 웹 서비스를 만듭니다</h1>
+          <p>
+            지금 두 가지 서비스를 운영합니다. 여럿이 실시간으로 대화하는
+            <a href="#messenger">Qufox 메신저</a>와 가족과 위치를 나누는
+            <a href="#den">Den</a>입니다.
+          </p>
+        </div>
+        <img src="/brand-assets/svg/fox-symbol-dark.svg" width="160" height="160" alt="" />
+      </section>
+
+      <section class="qf-container qf-container--wide home-services" aria-label="메인 서비스">
+        <article class="qf-card home-service" id="messenger" aria-labelledby="messenger-name">
+          <div class="home-screen">
+            <img
+              src="/src/home/img/messenger-ko.webp"
+              width="770"
+              height="1672"
+              alt="산행 약속을 정하는 메신저 채널. 메시지마다 반응과 답글이 달려 있습니다."
+            />
+          </div>
+          <div class="home-service__body">
+            <h2 id="messenger-name">Qufox 메신저</h2>
+            <p>
+              모임이나 팀의 워크스페이스를 만들고, 주제별 채널에서 실시간으로 대화하는 서비스입니다.
+            </p>
+            <ul>
+              <li>채널 대화와 1:1, 그룹 DM</li>
+              <li>한 메시지의 답글을 따로 모으는 스레드</li>
+              <li>파일 첨부와 지난 메시지 검색</li>
+            </ul>
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="/login">메신저 시작하기</a>
+            <p class="home-note">웹 브라우저에서 바로 쓸 수 있고, 초대 없이 가입할 수 있습니다.</p>
+          </div>
+        </article>
+
+        <article class="qf-card home-service" id="den" aria-labelledby="den-name">
+          <div class="home-screen">
+            <img
+              src="/src/home/img/den-ko.webp"
+              width="770"
+              height="1673"
+              alt="가족이 있는 곳을 지도와 목록으로 보여 주는 Den 화면"
+            />
+          </div>
+          <div class="home-service__body">
+            <h2 id="den-name">Den</h2>
+            <p>가족과 위치를 나누고, 하루의 이동을 지도에서 돌아보는 앱입니다.</p>
+            <ul>
+              <li>등록한 장소에 가족이 도착하면 알림</li>
+              <li>그날의 이동 경로와 머문 곳을 시간순으로</li>
+              <li>누구와 나눌지, 언제 멈출지 직접 선택</li>
+            </ul>
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="https://den.qufox.com/"
+              >Den 시작하기</a
+            >
+            <p class="home-note">
+              웹에서 열거나 <a href="https://apps.apple.com/app/id6825101724">App Store</a>에서 앱을
+              받을 수 있습니다.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="qf-container qf-container--wide home-contact" aria-labelledby="contact">
+        <h2 id="contact">문의</h2>
+        <p>큐폭스와 서비스에 관해 궁금한 점은 메일로 보내 주세요.</p>
+        <p><a href="mailto:contact@qufox.com">contact@qufox.com</a></p>
+      </section>
+    </main>
+
+    <footer class="qf-container qf-container--wide qf-footer home-footer">
+      <dl class="qf-dl">
+        <dt>상호</dt>
+        <dd>큐폭스(Qufox)</dd>
+        <dt>사업자등록번호</dt>
+        <dd>862-29-02130</dd>
+        <dt>이메일</dt>
+        <dd>contact@qufox.com</dd>
+      </dl>
+      <ul class="qf-footer__links">
+        <li><a href="https://den.qufox.com/terms">Den 이용약관</a></li>
+        <li><a href="https://den.qufox.com/privacy">Den 개인정보 처리방침</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>

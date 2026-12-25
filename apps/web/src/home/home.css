@@ -1,0 +1,200 @@
+/* 공개 첫 페이지(home.html, en.html) 전용. 색, 글꼴, 간격은 design.qufox.com 토큰만 쓴다.
+   메신저 화면은 이 파일을 불러오지 않는다. 중단점은 디자인 시스템과 같은 600/960px. */
+body {
+  margin: 0;
+  min-height: var(--shell-vh);
+  background: var(--bg-app);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: var(--lh-loose);
+}
+:lang(ko) {
+  word-break: keep-all;
+}
+h1,
+h2,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h1,
+h2 {
+  color: var(--text-strong);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+
+/* 상단: 넓은 화면에서 본문(qf-container--wide)과 같은 줄에 맞춘다. */
+.home-bar {
+  padding-inline: max(var(--s-5), calc((100% - var(--container-w-wide)) / 2 + var(--s-5)));
+}
+.home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--m-touch);
+  border-radius: var(--r-md);
+  text-decoration: none;
+}
+.home-brand img {
+  width: var(--s-8);
+  height: var(--s-8);
+  border-radius: var(--r-md);
+}
+.home-bar .qf-navbar__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--m-touch);
+}
+.home-bar .qf-navbar__link[aria-current] {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: var(--s-2);
+}
+
+/* 소개 */
+.home-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-9);
+  padding-block: var(--s-12);
+}
+.home-intro h1 {
+  font-size: var(--fs-display);
+  font-weight: 700;
+}
+.home-intro p {
+  margin-top: var(--s-6);
+  max-width: var(--container-w-narrow);
+  color: var(--text-secondary);
+  font-size: var(--fs-18);
+}
+.home-intro img {
+  flex: none;
+  width: calc(var(--s-12) * 2);
+  height: auto;
+  border-radius: 22%;
+}
+.home-intro p a,
+.home-note a,
+.home-contact a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: var(--s-2);
+  border-radius: var(--r-xs);
+}
+
+/* 메인 서비스 두 가지: 두 칸은 같은 크기, 같은 순서, 같은 단추를 쓴다. */
+.home-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-7);
+}
+.home-service {
+  display: flex;
+  flex-direction: column;
+  scroll-margin-top: var(--s-7);
+}
+.home-screen {
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: var(--s-9) var(--s-7) 0;
+  background: var(--qufox-night);
+}
+.home-screen img {
+  display: block;
+  width: min(100%, var(--sz-map-panel));
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+  box-shadow: var(--elev-4);
+}
+.home-service__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-5);
+  padding: var(--s-8);
+}
+.home-service h2,
+.home-contact h2 {
+  font-size: var(--fs-24);
+  font-weight: 700;
+}
+.home-service__body p {
+  color: var(--text-secondary);
+}
+.home-service ul {
+  margin: 0;
+  padding-inline-start: var(--s-6);
+}
+.home-service li {
+  margin-block: var(--s-2);
+}
+.home-service li::marker {
+  color: var(--accent-text);
+}
+.home-service .qf-btn {
+  margin-top: auto;
+}
+.home-service__body .home-note {
+  color: var(--text-muted);
+  font-size: var(--fs-14);
+}
+
+/* 문의, 하단 */
+.home-contact {
+  padding-block: var(--s-11) var(--s-7);
+}
+.home-contact p {
+  margin-top: var(--s-4);
+  color: var(--text-secondary);
+}
+.home-contact p a {
+  font-size: var(--fs-18);
+}
+.home-footer .qf-footer__links a {
+  min-height: var(--m-touch);
+}
+.home-footer .qf-dl {
+  max-width: var(--container-w-narrow);
+}
+
+@media (max-width: 960px) {
+  .home-screen {
+    padding: var(--s-7) var(--s-5) 0;
+  }
+  .home-service__body {
+    padding: var(--s-7);
+  }
+}
+@media (max-width: 600px) {
+  .home-intro {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: var(--s-7);
+    padding-block: var(--s-9);
+  }
+  .home-intro img {
+    width: var(--s-12);
+  }
+  .home-intro p {
+    font-size: var(--fs-16);
+  }
+  .home-services {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-service__body {
+    padding: var(--s-6);
+  }
+  .home-service .qf-btn {
+    width: 100%;
+  }
+}

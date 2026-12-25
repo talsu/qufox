@@ -31,7 +31,8 @@ test('signup → home → reload keeps session → logout → redirect', async (
   await page.getByTestId('logout-btn').click();
   await expect(page).toHaveURL(/\/login$/);
 
-  // Going back to / should redirect to login (not render home).
+  // Going back to / shows the public home page, not the messenger.
   await page.goto('/');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/큐폭스는/);
+  await expect(page.getByTestId('home-username')).toHaveCount(0);
 });

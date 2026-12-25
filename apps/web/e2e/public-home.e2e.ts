@@ -1,0 +1,151 @@
+import { test, expect, type BrowserContext } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { API, ORIGIN, PW } from './mobile/_helpers';
+import { verifiedSignup } from './verified-signup';
+
+// 공개 첫 페이지(docs/tasks/080). `/`가 누구에게 무엇을 주는지와 정적 HTML의 내용을 확인한다.
+
+async function signIn(context: BrowserContext): Promise<void> {
+  const id = `${Date.now()}${Math.floor(Math.random() * 99999)}`;
+  await verifiedSignup(context.request, {
+    headers: { origin: ORIGIN },
+    data: { email: `home-${id}@qufox.dev`, username: `home${id}`, password: PW },
+  });
+}
+
+test('raw HTML already carries the content in both languages', async ({ request }) => {
+  const pages = {
+    '/': ['큐폭스는 앱과 웹 서비스를 만듭니다', 'Qufox 메신저', '큐폭스(Qufox)', 'lang="ko"'],
+    '/en': [
+      'Qufox makes apps and web services',
+      'Qufox Messenger',
+      'lang="en"',
+      'den.qufox.com/en"',
+    ],
+  };
+  for (const [path, texts] of Object.entries(pages)) {
+    const res = await request.get(path);
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    for (const text of [
+      ...texts,
+      'href="/login"',
+      'https://apps.apple.com/app/id6825101724',
+      'https://den.qufox.com/',
+      'mailto:contact@qufox.com',
+      '862-29-02130',
+      `rel="canonical" href="https://qufox.com${path}"`,
+    ])
+      expect(html, `${path}: ${text}`).toContain(text);
+    expect(html).not.toContain('id="root"');
+  }
+});
+
+test('robots.txt and sitemap.xml are real files', async ({ request }) => {
+  const robots = await request.get('/robots.txt');
+  expect(robots.headers()['content-type']).toContain('text/plain');
+  expect(await robots.text()).toMatch(/^User-agent: \*/);
+  const sitemap = await request.get('/sitemap.xml');
+  expect(sitemap.headers()['content-type']).toContain('xml');
+  expect(await sitemap.text()).toContain('<loc>https://qufox.com/en</loc>');
+});
+
+test('a visitor never downloads the messenger', async ({ page }) => {
+  const scripts: string[] = [];
+  page.on('request', (r) => {
+    // 빌드한 앱은 /assets/*.js, 개발 서버의 앱은 /src/main.tsx 에서 시작한다.
+    if (/\/(assets|src)\/.*\.(js|tsx?)($|\?)/.test(r.url())) scripts.push(r.url());
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Qufox makes/);
+  await page.waitForLoadState('networkidle');
+  expect(scripts).toEqual([]);
+});
+
+test('a signed-in user gets the messenger and never the home page', async ({ page, context }) => {
+  await signIn(context);
+  const roots: Promise<string>[] = [];
+  page.on('response', (r) => {
+    if (new URL(r.url()).pathname === '/' && r.ok()) roots.push(r.text());
+  });
+  await page.goto('/');
+  await page.waitForURL(/\/dm(\/|$)/);
+  const bodies = await Promise.all(roots);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toContain('id="root"');
+  // 영어 주소는 로그인해도 공유받은 그대로 열린다.
+  await page.goto('/en');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Qufox makes/);
+});
+
+test('a signed-in user following a link from another site still gets the messenger', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context);
+  await page.goto('/');
+  await page.waitForURL(/\/dm(\/|$)/);
+  await context.route('http://elsewhere.example/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: `<a href="${baseURL}/">Qufox</a>` }),
+  );
+  await page.goto('http://elsewhere.example/');
+  await page.getByRole('link', { name: 'Qufox' }).click();
+  await page.waitForURL(/\/dm(\/|$)/);
+});
+
+test('an ended session shows the home page once, without looping', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context);
+  await page.goto('/');
+  await page.waitForURL(/\/dm(\/|$)/);
+  await context.addCookies([
+    { name: 'refresh_token', value: 'ended', url: API, httpOnly: true, sameSite: 'Strict' },
+  ]);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/큐폭스는/);
+  await expect(page).toHaveURL(`${baseURL}/`);
+});
+
+test('other addresses still open the app', async ({ page }) => {
+  await page.goto('/invite/no-such-invite');
+  await expect(page.locator('#root')).toBeAttached();
+  await expect(page).toHaveURL(/\/invite\/no-such-invite$/);
+  await page.goto('/dm');
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+for (const colorScheme of ['dark', 'light'] as const)
+  for (const path of ['/', '/en'])
+    test(`${path} ${colorScheme}: fits every width, reads well and works by keyboard`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(path);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+      for (const width of [360, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        // 메신저와 Den은 늘 같은 크기로 보인다.
+        const [a, b] = await page
+          .locator('.home-service')
+          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+        expect(a).toBe(b);
+      }
+      const result = await new AxeBuilder({ page }).analyze();
+      expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
+
+      const links = page.locator('a[href]');
+      const count = await links.count();
+      for (let i = 0; i < count; i++) {
+        await page.keyboard.press('Tab');
+        await expect(links.nth(i)).toBeFocused();
+      }
+    });

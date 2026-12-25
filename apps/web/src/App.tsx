@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -14,6 +14,7 @@ import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { identityLogin } from './features/auth/identity';
 import { ThemeProvider } from './design-system/theme/ThemeProvider';
 import { ToastViewport, TooltipProvider } from './design-system/primitives';
+import { useSignedInHint } from './features/auth/signedInHint';
 import { useRealtimeConnection } from './features/realtime/useRealtimeConnection';
 // 071-M2 E1: 반응형 분기 일원화 — 라우트 가드들의 matchMedia 1회 평가(회전/리사이즈
 // 미반응)를 Shell 과 동일한 구독형 훅으로 통일한다.
@@ -215,6 +216,24 @@ function ProtectedShellRoute(): JSX.Element {
       <Shell />
     </Suspense>
   );
+}
+
+// 이 문서가 `/` 주소로 열렸는지. 앱 안에서 `/`로 이동한 경우와 구분한다.
+const openedAtRoot = window.location.pathname === '/' && window.location.search !== '?home';
+
+/**
+ * `/`: 로그인한 사람에게는 메신저. 쿠키는 있지만 세션이 끝난 사람이 `/`로 들어오면 공개 첫
+ * 페이지로 보낸다(nginx.conf 참고). 쓰던 중 로그아웃하면 지금처럼 /login 으로 간다.
+ */
+function RootRoute(): JSX.Element {
+  const { status } = useAuth();
+  const wasSignedIn = useRef(false);
+  if (status === 'authenticated') wasSignedIn.current = true;
+  const toHome = status === 'anonymous' && openedAtRoot && !wasSignedIn.current;
+  useEffect(() => {
+    if (toHome) window.location.replace('/?home');
+  }, [toHome]);
+  return toHome ? <LoadingFallback /> : <ProtectedShellRoute />;
 }
 
 /**
@@ -512,6 +531,7 @@ function AuthedSettingsHost(): null {
  * so inner overflow targets (message list, etc.) still scroll.
  */
 function AppLayout({ children }: { children: React.ReactNode }): JSX.Element {
+  useSignedInHint();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <AppRealtimeHost />
@@ -633,7 +653,7 @@ export default function App(): JSX.Element {
                       bookmarks + existing deep-links keep working. */}
                         <Route path="/w/:slug/dm" element={<Navigate to="/dm" replace />} />
                         <Route path="/w/:slug/dm/:userId" element={<LegacyDmChatRedirect />} />
-                        <Route path="/" element={<ProtectedShellRoute />} />
+                        <Route path="/" element={<RootRoute />} />
                         {/* S68 (FR-W04a): 이메일 직접 초대 수락. rawToken 은 URL fragment
                             (#token=…)로, opaque 자동수락은 쿼리(?opaque=…)로 들어온다. fragment
                             는 서버/nginx 로 전송되지 않아 access 로그에 평문이 남지 않는다
