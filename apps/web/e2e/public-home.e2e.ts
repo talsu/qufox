@@ -15,9 +15,14 @@ async function signIn(context: BrowserContext): Promise<void> {
 
 test('raw HTML already carries the content in both languages', async ({ request }) => {
   const pages = {
-    '/': ['Qufox는 앱과 웹 서비스를 만듭니다', 'Qufox 메신저', '<dd>Qufox</dd>', 'lang="ko"'],
+    '/': [
+      'Qufox는 앱과 웹 서비스를 만들고 운영합니다',
+      'Qufox 메신저',
+      '<dd>Qufox</dd>',
+      'lang="ko"',
+    ],
     '/en': [
-      'Qufox makes apps and web services',
+      'Qufox makes and runs apps and web services',
       'Qufox Messenger',
       'lang="en"',
       'den.qufox.com/en"',
@@ -62,7 +67,7 @@ test('a visitor never downloads the messenger', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.getByRole('link', { name: 'English' }).click();
   await expect(page).toHaveURL(/\/en$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Qufox makes/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Group chat, family/);
   await page.waitForLoadState('networkidle');
   expect(scripts).toEqual([]);
 });
@@ -80,7 +85,7 @@ test('a signed-in user gets the messenger and never the home page', async ({ pag
   expect(bodies[0]).toContain('id="root"');
   // 영어 주소는 로그인해도 공유받은 그대로 열린다.
   await page.goto('/en');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Qufox makes/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Group chat, family/);
 });
 
 test('a signed-in user following a link from another site still gets the messenger', async ({
@@ -111,7 +116,7 @@ test('an ended session shows the home page once, without looping', async ({
     { name: 'refresh_token', value: 'ended', url: API, httpOnly: true, sameSite: 'Strict' },
   ]);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Qufox는/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/대화, 가족/);
   await expect(page).toHaveURL(`${baseURL}/`);
 });
 
@@ -132,26 +137,22 @@ for (const colorScheme of ['dark', 'light'] as const)
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       for (const width of [360, 768, 1440]) {
-        await page.setViewportSize({ width, height: 900 });
+        await page.setViewportSize({ width, height: width === 360 ? 640 : 900 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         );
-        // 세 서비스는 늘 같은 크기로 보이고, 나란히 놓이면 단추 높이도 같다.
-        const cards = await page.locator('.home-service').evaluateAll((els) =>
+        // 세 서비스는 어느 폭에서나 같은 크기로 보인다.
+        const sizes = await page.locator('.qf-showcase').evaluateAll((els) =>
           els.map((el) => ({
             width: Math.round(el.getBoundingClientRect().width),
-            button: Math.round(el.querySelector('.qf-btn')!.getBoundingClientRect().top),
+            stage: Math.round(el.querySelector('.qf-device-stage')!.getBoundingClientRect().height),
           })),
         );
-        expect(cards).toHaveLength(3);
-        expect(new Set(cards.map((c) => c.width)).size).toBe(1);
-        // Den의 두 단추(웹, App Store)는 어느 폭에서나 한 줄에 놓인다.
-        const den = await page
-          .locator('#den .qf-btn')
-          .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-        expect(den).toHaveLength(2);
-        expect(den[0]).toBe(den[1]);
-        if (width === 1440) expect(new Set(cards.map((c) => c.button)).size).toBe(1);
+        expect(sizes).toHaveLength(3);
+        expect(new Set(sizes.map((s) => JSON.stringify(s))).size).toBe(1);
+        // 스크롤하지 않아도 세 서비스의 바로가기가 모두 보인다.
+        const last = await page.locator('.qf-hero__link').last().boundingBox();
+        expect(last!.y + last!.height).toBeLessThanOrEqual(width === 360 ? 640 : 900);
       }
       const result = await new AxeBuilder({ page }).analyze();
       expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
