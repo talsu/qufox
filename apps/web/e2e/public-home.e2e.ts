@@ -15,7 +15,7 @@ async function signIn(context: BrowserContext): Promise<void> {
 
 test('raw HTML already carries the content in both languages', async ({ request }) => {
   const pages = {
-    '/': ['큐폭스는 앱과 웹 서비스를 만듭니다', 'Qufox 메신저', '큐폭스(Qufox)', 'lang="ko"'],
+    '/': ['Qufox는 앱과 웹 서비스를 만듭니다', 'Qufox 메신저', '<dd>Qufox</dd>', 'lang="ko"'],
     '/en': [
       'Qufox makes apps and web services',
       'Qufox Messenger',
@@ -38,6 +38,8 @@ test('raw HTML already carries the content in both languages', async ({ request 
     ])
       expect(html, `${path}: ${text}`).toContain(text);
     expect(html).not.toContain('id="root"');
+    // 한국어 화면에서도 이름은 영문 Qufox 로만 쓴다.
+    expect(html).not.toContain('큐폭스');
   }
 });
 
@@ -108,7 +110,7 @@ test('an ended session shows the home page once, without looping', async ({
     { name: 'refresh_token', value: 'ended', url: API, httpOnly: true, sameSite: 'Strict' },
   ]);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/큐폭스는/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Qufox는/);
   await expect(page).toHaveURL(`${baseURL}/`);
 });
 

@@ -33,6 +33,6 @@ test('signup → home → reload keeps session → logout → redirect', async (
 
   // Going back to / shows the public home page, not the messenger.
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/큐폭스는/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Qufox는/);
   await expect(page.getByTestId('home-username')).toHaveCount(0);
 });
