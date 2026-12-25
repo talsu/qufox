@@ -32,6 +32,7 @@ test('raw HTML already carries the content in both languages', async ({ request 
       'href="/login"',
       'https://apps.apple.com/app/id6825101724',
       'https://den.qufox.com/',
+      'href="https://coissue.com/"',
       'mailto:contact@qufox.com',
       '862-29-02130',
       `rel="canonical" href="https://qufox.com${path}"`,
@@ -135,11 +136,16 @@ for (const colorScheme of ['dark', 'light'] as const)
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         );
-        // 메신저와 Den은 늘 같은 크기로 보인다.
-        const [a, b] = await page
-          .locator('.home-service')
-          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
-        expect(a).toBe(b);
+        // 세 서비스는 늘 같은 크기로 보이고, 나란히 놓이면 단추 높이도 같다.
+        const cards = await page.locator('.home-service').evaluateAll((els) =>
+          els.map((el) => ({
+            width: Math.round(el.getBoundingClientRect().width),
+            button: Math.round(el.querySelector('.qf-btn')!.getBoundingClientRect().top),
+          })),
+        );
+        expect(cards).toHaveLength(3);
+        expect(new Set(cards.map((c) => c.width)).size).toBe(1);
+        if (width === 1440) expect(new Set(cards.map((c) => c.button)).size).toBe(1);
       }
       const result = await new AxeBuilder({ page }).analyze();
       expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
