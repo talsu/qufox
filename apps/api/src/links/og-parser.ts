@@ -1,4 +1,4 @@
-import { parse, type HTMLElement } from 'node-html-parser';
+import { Parser } from 'htmlparser2';
 
 /**
  * task-045 iter2: OpenGraph + fallback 메타데이터 추출.
@@ -12,6 +12,9 @@ import { parse, type HTMLElement } from 'node-html-parser';
  *
  * 입력은 raw HTML 문자열. 256KB 까지만 (호출자가 자릅니다).
  * 출력은 모두 string | null — 비어있으면 null.
+ *
+ * DOM 트리를 만들지 않고 한 번 훑으며 필요한 태그만 읽는다. 트리를 만들면 깊게 중첩된
+ * 페이지 하나가 이벤트 루프를 몇 초씩 막을 수 있다.
  */
 
 export type OgMetadata = {
@@ -22,49 +25,57 @@ export type OgMetadata = {
   canonical: string | null;
 };
 
-function pickMeta(root: HTMLElement, predicate: (el: HTMLElement) => boolean): string | null {
-  const all = root.querySelectorAll('meta');
-  for (const el of all) {
-    if (predicate(el)) {
-      const content = el.getAttribute('content');
-      if (content) return content.trim();
-    }
-  }
-  return null;
-}
-
-function attrEq(el: HTMLElement, attr: string, value: string): boolean {
-  const v = el.getAttribute(attr);
-  if (!v) return false;
-  return v.trim().toLowerCase() === value.toLowerCase();
-}
+// 정상 페이지는 이만큼 깊어지지 않는다. 넘으면 그때까지 읽은 값만 쓴다.
+const MAX_DEPTH = 1000;
+const TOO_DEEP = Symbol('too deep');
 
 export function parseOgMetadata(html: string): OgMetadata {
-  let root: HTMLElement;
+  const meta = new Map<string, string>();
+  let title: string | null = null;
+  let inTitle = false;
+  let depth = 0;
+  let canonical: string | null = null;
+
+  const keep = (key: string, content: string): void => {
+    if (!meta.has(key)) meta.set(key, content);
+  };
+  const parser = new Parser({
+    onopentag(name, attrs) {
+      if (++depth > MAX_DEPTH) throw TOO_DEEP;
+      if (name === 'title') {
+        if (title === null) {
+          title = '';
+          inTitle = true;
+        }
+      } else if (name === 'meta') {
+        const content = attrs.content?.trim();
+        if (!content) return;
+        if (attrs.property) keep(`property:${attrs.property.trim().toLowerCase()}`, content);
+        if (attrs.name) keep(`name:${attrs.name.trim().toLowerCase()}`, content);
+      } else if (name === 'link' && canonical === null) {
+        if (attrs.rel?.trim().toLowerCase() === 'canonical') canonical = attrs.href?.trim() || null;
+      }
+    },
+    ontext(text) {
+      if (inTitle) title += text;
+    },
+    onclosetag(name) {
+      depth--;
+      if (name === 'title') inTitle = false;
+    },
+  });
   try {
-    root = parse(html, { lowerCaseTagName: false, comment: false });
-  } catch {
-    return { title: null, description: null, image: null, siteName: null, canonical: null };
+    parser.end(html);
+  } catch (e) {
+    if (e !== TOO_DEEP) throw e;
   }
 
-  const ogTitle = pickMeta(root, (el) => attrEq(el, 'property', 'og:title'));
-  const ogDescription = pickMeta(root, (el) => attrEq(el, 'property', 'og:description'));
-  const ogImage = pickMeta(root, (el) => attrEq(el, 'property', 'og:image'));
-  const ogSiteName = pickMeta(root, (el) => attrEq(el, 'property', 'og:site_name'));
-  const ogUrl = pickMeta(root, (el) => attrEq(el, 'property', 'og:url'));
-
-  // Fallbacks
-  const titleEl = root.querySelector('title');
-  const titleText = titleEl?.text?.trim() || null;
-  const metaDesc = pickMeta(root, (el) => attrEq(el, 'name', 'description'));
-  const twitterImage = pickMeta(root, (el) => attrEq(el, 'name', 'twitter:image'));
-  const canonicalLink = root.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? null;
-
+  const pick = (key: string): string | null => meta.get(key) ?? null;
   return {
-    title: ogTitle ?? titleText,
-    description: ogDescription ?? metaDesc,
-    image: ogImage ?? twitterImage,
-    siteName: ogSiteName,
-    canonical: ogUrl ?? (canonicalLink ? canonicalLink.trim() : null),
+    title: pick('property:og:title') ?? ((title ?? '').trim() || null),
+    description: pick('property:og:description') ?? pick('name:description'),
+    image: pick('property:og:image') ?? pick('name:twitter:image'),
+    siteName: pick('property:og:site_name'),
+    canonical: pick('property:og:url') ?? canonical,
   };
 }
