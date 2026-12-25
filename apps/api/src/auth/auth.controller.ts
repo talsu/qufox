@@ -9,6 +9,8 @@ import type {
   VerifyEmailResponse,
 } from '@qufox/shared-types';
 import { AuthService } from './auth.service';
+import { IdentityService } from './identity/identity.service';
+import { LocalAuthGuard } from './identity/local-auth.guard';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -47,6 +49,7 @@ export class AuthController {
     private readonly passwordReset: PasswordResetService,
     // S66 fix-forward (review HIGH-2): verify-email IP rate-limit.
     private readonly rateLimit: RateLimitService,
+    private readonly identity: IdentityService,
   ) {}
 
   private allowedOrigins(): string[] {
@@ -111,7 +114,7 @@ export class AuthController {
   }
 
   @Public()
-  @UseGuards(BetaInviteRequiredGuard)
+  @UseGuards(LocalAuthGuard, BetaInviteRequiredGuard)
   @Post('signup')
   async signup(
     @Body() dto: SignupDto,
@@ -135,6 +138,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(LocalAuthGuard)
   @Post('login')
   @HttpCode(200)
   async login(
@@ -151,6 +155,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(LocalAuthGuard)
   @Post('passkey/login')
   @Header('Cache-Control', 'no-store')
   @HttpCode(200)
@@ -169,14 +174,14 @@ export class AuthController {
   }
 
   @Get('passkey')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, LocalAuthGuard)
   @Header('Cache-Control', 'no-store')
   passkeyStatus(@CurrentUser() user: CurrentUserPayload) {
     return this.passkeys.status(user.id);
   }
 
   @Post('passkey/enroll')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, LocalAuthGuard)
   @Header('Cache-Control', 'no-store')
   enroll(
     @CurrentUser() user: CurrentUserPayload,
@@ -188,7 +193,7 @@ export class AuthController {
   }
 
   @Post('passkey/register')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, LocalAuthGuard)
   @Header('Cache-Control', 'no-store')
   register(
     @CurrentUser() user: CurrentUserPayload,
@@ -200,7 +205,7 @@ export class AuthController {
   }
 
   @Post('passkey/activate')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, LocalAuthGuard)
   @Header('Cache-Control', 'no-store')
   activate(
     @CurrentUser() user: CurrentUserPayload,
@@ -235,6 +240,7 @@ export class AuthController {
     if (typeof raw !== 'string' || raw.length === 0) {
       throw new DomainError(ErrorCode.AUTH_INVALID_TOKEN, 'refresh cookie missing');
     }
+    await this.identity.assertCurrent(raw);
     const result = await this.auth.refresh(raw, this.readMeta(req));
     this.setRefreshCookie(res, result.refreshRaw, this.refreshTtlMs());
     return { accessToken: result.accessToken };
@@ -268,6 +274,7 @@ export class AuthController {
   // User.emailVerified=true. 만료 410 / 무효·재사용 400 은 도메인 에러가 필터에서 매핑.
   // GET 으로 두어 메일 클라이언트 링크 클릭(브라우저 GET)으로 바로 도달 가능하게 한다.
   @Public()
+  @UseGuards(LocalAuthGuard)
   @Get('verify-email')
   async verifyEmail(
     @Query('token') token: string | undefined,
@@ -292,7 +299,7 @@ export class AuthController {
   // S66 (D13 / FR-W05b): 인증 메일 재발송. JWT 필요(본인 이메일로만 재발송). 60초 쿨다운
   // + 1일 5회 한도 초과 시 429 EMAIL_VERIFICATION_RATE_LIMITED. 응답에 쿨다운 초 + 그날
   // 남은 횟수를 실어 클라이언트가 카운트다운/소진 안내를 그린다.
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, LocalAuthGuard)
   @Post('resend-verification')
   @HttpCode(200)
   async resendVerification(
@@ -307,6 +314,7 @@ export class AuthController {
   // 시도를 막기 위해 IP 당 15분 5회로 제한한다(초과 시 429 RATE_LIMITED). 이메일당 쿨다운은
   // 서비스 레이어가 Redis NX 로 집행한다(쿨다운에 걸려도 throw 하지 않고 200 — 열거 방어).
   @Public()
+  @UseGuards(LocalAuthGuard)
   @Post('forgot-password')
   @HttpCode(200)
   async forgotPassword(
@@ -326,6 +334,7 @@ export class AuthController {
   // RefreshToken 을 revoke 한다(전 기기 강제 로그아웃 · FR-AUTH-42). 만료 410 / 무효·재사용
   // 400 은 도메인 에러가 필터에서 매핑. 토큰 brute-force 를 막기 위해 IP 당 60초 20회로 제한.
   @Public()
+  @UseGuards(LocalAuthGuard)
   @Post('reset-password')
   @HttpCode(200)
   async resetPassword(

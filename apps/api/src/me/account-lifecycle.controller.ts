@@ -10,6 +10,9 @@ import { CurrentUser, CurrentUserPayload } from '../auth/decorators/current-user
 import { DomainError } from '../common/errors/domain-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
 import { RateLimitService } from '../auth/services/rate-limit.service';
+import { IdentityService, identityEnabled } from '../auth/identity/identity.service';
+import { LocalAuthGuard } from '../auth/identity/local-auth.guard';
+import { REFRESH_COOKIE } from '../auth/refresh-cookie';
 import { AccountLifecycleService } from './account-lifecycle.service';
 
 /**
@@ -26,12 +29,22 @@ export class AccountLifecycleController {
   constructor(
     private readonly lifecycle: AccountLifecycleService,
     private readonly rate: RateLimitService,
+    private readonly identity: IdentityService,
   ) {}
 
   @UseGuards(JwtAuthGuard)
   @Post('deactivate')
   @HttpCode(204)
-  async deactivate(@CurrentUser() user: CurrentUserPayload, @Body() body: unknown): Promise<void> {
+  async deactivate(
+    @CurrentUser() user: CurrentUserPayload,
+    @Body() body: unknown,
+    @Req() req: Request,
+  ): Promise<void> {
+    // Identity 로그인에서는 비밀번호 대신 방금 다시 로그인했는지 확인한다.
+    if (identityEnabled()) {
+      await this.identity.requireRecent(req.cookies?.[REFRESH_COOKIE], user.id);
+      return this.lifecycle.deactivateConfirmed(user.id);
+    }
     await this.rate.enforce([{ key: `deactivate:u:${user.id}`, windowSec: 3600, max: 3 }]);
     const parsed = DeactivateAccountRequestSchema.safeParse(body ?? {});
     if (!parsed.success) {
@@ -46,6 +59,7 @@ export class AccountLifecycleController {
   // 공개 라우트: 비활성 계정은 JWT 가드가 ACCOUNT_DEACTIVATED 로 막으므로 reactivate 만은
   // 인증 없이 자격증명으로 진입한다. rate-limit 은 IP + email 이중 스코프로 집행한다(CF4).
   @Public()
+  @UseGuards(LocalAuthGuard)
   @Post('reactivate')
   @HttpCode(204)
   async reactivate(@Req() req: Request, @Body() body: unknown): Promise<void> {

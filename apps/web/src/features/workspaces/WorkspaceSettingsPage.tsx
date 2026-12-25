@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { identityLogin, reauthenticate } from '../auth/identity';
 import { useNavigate } from 'react-router-dom';
 import {
   WORKSPACE_CATEGORY_META,
@@ -281,6 +282,7 @@ export function WorkspaceSettingsPage({
       setTransferTo('');
       closeSettings();
     } catch (e) {
+      if (reauthenticate(e)) return;
       setDangerErr((e as Error).message);
     }
   };
@@ -780,7 +782,7 @@ export function WorkspaceSettingsPage({
                 </h3>
                 <p id="ws-transfer-warning" className="text-[length:var(--fs-13)] text-text-muted">
                   소유권을 다른 멤버에게 넘깁니다. 본인은 관리자(ADMIN)로 강등됩니다. 되돌릴 수
-                  없으므로 비밀번호로 재확인합니다.
+                  없으므로 {identityLogin() ? '다시 로그인해' : '비밀번호로'} 재확인합니다.
                 </p>
                 <select
                   aria-label="양도 대상"
@@ -799,15 +801,17 @@ export function WorkspaceSettingsPage({
                   ))}
                 </select>
                 {/* S65 fix-forward (a11y MAJOR-3): 비밀번호 입력에 양도 경고를 연결. */}
-                <Input
-                  type="password"
-                  aria-label="비밀번호 확인"
-                  aria-describedby="ws-transfer-warning"
-                  data-testid="ws-transfer-password"
-                  placeholder="비밀번호 확인"
-                  value={transferPassword}
-                  onChange={(e) => setTransferPassword(e.target.value)}
-                />
+                {!identityLogin() && (
+                  <Input
+                    type="password"
+                    aria-label="비밀번호 확인"
+                    aria-describedby="ws-transfer-warning"
+                    data-testid="ws-transfer-password"
+                    placeholder="비밀번호 확인"
+                    value={transferPassword}
+                    onChange={(e) => setTransferPassword(e.target.value)}
+                  />
+                )}
                 <div>
                   {/* S65 fix-forward (a11y HIGH-3 = ui HIGH-1): 파괴적 액션은 danger
                       variant + MAJOR-1 aria-busy. */}
@@ -816,7 +820,9 @@ export function WorkspaceSettingsPage({
                     data-testid="ws-transfer-submit"
                     onClick={onTransfer}
                     disabled={
-                      transferTo === '' || transferPassword.length === 0 || transfer.isPending
+                      transferTo === '' ||
+                      (!identityLogin() && transferPassword.length === 0) ||
+                      transfer.isPending
                     }
                     aria-busy={transfer.isPending || undefined}
                   >

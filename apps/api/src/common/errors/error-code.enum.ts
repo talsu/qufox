@@ -375,6 +375,8 @@ export enum ErrorCode {
   //   SESSION_NOT_FOUND:  로그아웃 대상 RefreshToken 이 본인 소유 아니거나 미존재 → 404(중립).
   //   ENCRYPTION_UNAVAILABLE: APP_ENCRYPTION_KEY 미설정 → 2FA 엔드포인트 graceful 503(크래시 금지).
   PASSWORD_INCORRECT = 'PASSWORD_INCORRECT',
+  // Identity 로그인: 되돌릴 수 없는 작업 전에 다시 로그인해야 한다.
+  REAUTH_REQUIRED = 'REAUTH_REQUIRED',
   TOTP_CODE_REQUIRED = 'TOTP_CODE_REQUIRED',
   TOTP_INVALID = 'TOTP_INVALID',
   TOTP_ALREADY_ENABLED = 'TOTP_ALREADY_ENABLED',
@@ -640,6 +642,7 @@ export const ERROR_CODE_HTTP_STATUS: Record<ErrorCode, number> = {
   [ErrorCode.INVALID_MIME]: 415,
   // S77b (D14 / FR-PS-15·20): 보안(자격증명 변경·TOTP·세션) 상태코드.
   [ErrorCode.PASSWORD_INCORRECT]: 403,
+  [ErrorCode.REAUTH_REQUIRED]: 403,
   [ErrorCode.TOTP_CODE_REQUIRED]: 403,
   [ErrorCode.TOTP_INVALID]: 403,
   [ErrorCode.TOTP_ALREADY_ENABLED]: 409,

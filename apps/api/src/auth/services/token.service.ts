@@ -182,15 +182,19 @@ export class TokenService {
    * 빠지지 않거나 잘못 제외됨). 활성 토큰(revokedAt=null · expiresAt>now)만 매칭하도록 가드한다.
    */
   async familyIdForRaw(rawIncoming: string): Promise<string | null> {
-    const record = await this.prisma.refreshToken.findFirst({
+    return (await this.sessionForRaw(rawIncoming))?.familyId ?? null;
+  }
+
+  /** 활성 refresh 토큰의 소유자와 familyId. 폐기·만료·미존재면 null. */
+  async sessionForRaw(rawIncoming: string): Promise<{ familyId: string; userId: string } | null> {
+    return this.prisma.refreshToken.findFirst({
       where: {
         tokenHash: this.hashToken(rawIncoming),
         revokedAt: null,
         expiresAt: { gt: new Date() },
       },
-      select: { familyId: true },
+      select: { familyId: true, userId: true },
     });
-    return record?.familyId ?? null;
   }
 
   /**

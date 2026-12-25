@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TOTP_CODE_LENGTH } from '@qufox/shared-types';
 import { Dialog } from '../../design-system/primitives';
 import { useAuth } from '../auth/AuthProvider';
+import { accountUrl, identityLogin } from '../auth/identity';
 import { useNotifications } from '../../stores/notification-store';
 import { useChangeEmail, useChangePassword, useTwoFactorStatus } from './useSecurity';
 import { TotpSetupWizard } from './TotpSetupWizard';
@@ -20,6 +21,48 @@ import { SessionsSection } from './SessionsSection';
  * 명시적 저장(FR-PS-18) — 각 액션은 모달 안에서 사용자가 확인해야 적용된다.
  */
 export function AccountSettingsPage(): JSX.Element {
+  return identityLogin() ? <IdentityAccountSettings /> : <LocalAccountSettings />;
+}
+
+/** 이메일·비밀번호·패스키는 Qufox 계정에서 관리하고, 여기서는 메신저 세션만 다룬다. */
+function IdentityAccountSettings(): JSX.Element {
+  const { user } = useAuth();
+  return (
+    <div
+      data-testid="account-settings-page"
+      className="mx-auto flex w-full max-w-2xl flex-col gap-[var(--s-5)]"
+    >
+      <header>
+        <h1 className="text-[length:var(--fs-18)] font-semibold">내 계정</h1>
+      </header>
+      <section
+        aria-label="Qufox 계정"
+        className="flex items-center justify-between gap-[var(--s-3)]"
+      >
+        <div className="flex flex-col">
+          <span data-testid="account-email" className="text-[length:var(--fs-14)]">
+            {user?.email ?? '—'}
+          </span>
+          <span className="text-[length:var(--fs-12)] text-text-muted">
+            비밀번호와 패스키는 Qufox 계정에서 바꿀 수 있습니다.
+          </span>
+        </div>
+        <a
+          data-testid="account-manage"
+          className="qf-btn qf-btn--secondary qf-btn--sm"
+          href={accountUrl()}
+          target="_blank"
+          rel="noreferrer"
+        >
+          계정 관리
+        </a>
+      </section>
+      <SessionsSection />
+    </div>
+  );
+}
+
+function LocalAccountSettings(): JSX.Element {
   const { user } = useAuth();
   const twoFactor = useTwoFactorStatus();
 

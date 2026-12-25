@@ -328,6 +328,7 @@ export const ErrorCodeSchema = z.enum([
   //   SESSION_NOT_FOUND:       로그아웃 대상 세션(RefreshToken)이 본인 소유 아니거나 없음 → 404.
   //   ENCRYPTION_UNAVAILABLE:  APP_ENCRYPTION_KEY 미설정 → 2FA 엔드포인트 graceful 503(크래시 금지).
   'PASSWORD_INCORRECT',
+  'REAUTH_REQUIRED',
   'TOTP_CODE_REQUIRED',
   'TOTP_INVALID',
   'TOTP_ALREADY_ENABLED',
@@ -382,6 +383,7 @@ export const ErrorResponseSchema = z.object({
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 
 export * from './auth';
+export * from './identity';
 export * from './workspace';
 // S68 (D13 / FR-W04·W04a·W18): 이메일 직접 초대 + 보류 초대 관리 컨트랙트.
 export * from './email-invite';

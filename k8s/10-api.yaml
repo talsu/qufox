@@ -23,6 +23,12 @@ spec:
           ports:
             - containerPort: 3001
           env:
+            # Qufox Identity 로그인. 이 두 값을 지우면 메신저 자체 로그인으로 돌아간다
+            # (web 이미지도 VITE_ACCOUNT_URL 없이 만든 것으로 되돌려야 한다).
+            - name: IDENTITY_ISSUER
+              value: https://sso.qufox.com
+            - name: IDENTITY_STATUS_URL
+              value: http://identity-api.qufox-identity.svc.cluster.local:8080/internal/session
             - name: PASSKEY_RP_ID
               value: qufox.com
             - name: PASSKEY_WEB_ORIGIN

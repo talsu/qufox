@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Post,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import {
   TotpDisableRequestSchema,
@@ -17,6 +8,7 @@ import {
   type TwoFactorStatus,
 } from '@qufox/shared-types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { LocalAuthGuard } from '../auth/identity/local-auth.guard';
 import { CurrentUser, CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 import { DomainError } from '../common/errors/domain-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
@@ -36,7 +28,7 @@ import { TwoFactorService } from '../auth/services/two-factor.service';
  * rate-limit: setup/verify 5/min · disable 3/min. 키 미설정 시 모든 처리가 503
  * ENCRYPTION_UNAVAILABLE(TwoFactorService 가 선행 게이트 — 크래시 금지).
  */
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, LocalAuthGuard)
 @Controller('me/2fa')
 export class TwoFactorController {
   constructor(

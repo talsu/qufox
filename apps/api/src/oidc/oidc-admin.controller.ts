@@ -15,6 +15,7 @@ import { IsEmail } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.module';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ssoAdminEmails } from './oidc-config';
+import { LocalAuthGuard } from '../auth/identity/local-auth.guard';
 import { SsoAdminGuard } from './sso-admin.guard';
 
 class GrantAccessDto {
@@ -22,7 +23,7 @@ class GrantAccessDto {
   email!: string;
 }
 
-@UseGuards(SsoAdminGuard)
+@UseGuards(LocalAuthGuard, SsoAdminGuard)
 @Controller('admin/sso')
 export class OidcAdminController {
   constructor(private readonly prisma: PrismaService) {}

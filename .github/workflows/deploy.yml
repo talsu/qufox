@@ -75,6 +75,7 @@ jobs:
         with:
           context: .
           file: apps/${{ matrix.service }}/Dockerfile
+          build-args: ${{ matrix.service == 'web' && 'VITE_ACCOUNT_URL=https://account.qufox.com' || '' }}
           platforms: ${{ matrix.target.platform }}
           outputs: type=image,name=${{ env.IMAGE_PREFIX }}/${{ matrix.service }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.service }}-${{ matrix.target.arch }}

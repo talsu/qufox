@@ -217,7 +217,14 @@ it('normal login sets a refresh cookie only on successful passkey completion', a
     {} as never,
     svc,
   );
-  const controller = new AuthController(auth, svc, {} as never, {} as never, {} as never);
+  const controller = new AuthController(
+    auth,
+    svc,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
   const req = { headers: { origin } } as never;
   const res = { cookie: vi.fn(), setHeader: vi.fn() };
   const pending = await controller.login(

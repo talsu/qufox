@@ -28,6 +28,9 @@ COPY apps/web ./apps/web
 # default. ARG is passed via `docker compose build` args.
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=${VITE_API_URL}
+# Turns on Qufox account sign-in (deploy.yml sets it). Empty keeps the local sign-in for tests.
+ARG VITE_ACCOUNT_URL=
+ENV VITE_ACCOUNT_URL=${VITE_ACCOUNT_URL}
 RUN pnpm --filter @qufox/shared-types build \
  && pnpm --filter @qufox/web build
 

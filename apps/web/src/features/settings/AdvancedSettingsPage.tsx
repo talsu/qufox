@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { TOTP_CODE_LENGTH } from '@qufox/shared-types';
 import { Dialog } from '../../design-system/primitives';
 import { useAuth } from '../auth/AuthProvider';
+import { identityLogin, reauthenticate } from '../auth/identity';
 import { useNotifications } from '../../stores/notification-store';
 import { useDeactivateAccount, useTwoFactorStatus } from './useSecurity';
 // 072 백로그 S-H 리뷰(MEDIUM): 능동 비활성화 시 잘못된 'revoked' 통지 억제.
@@ -72,7 +73,8 @@ function DeactivateConfirmDialog({
   const { logout } = useAuth();
   const notify = useNotifications((s) => s.push);
   const deactivate = useDeactivateAccount();
-  const twoFactor = useTwoFactorStatus(open);
+  const identity = identityLogin();
+  const twoFactor = useTwoFactorStatus(open && !identity);
   const totpEnabled = twoFactor.data?.totpEnabled ?? false;
 
   const [password, setPassword] = useState('');
@@ -120,6 +122,7 @@ function DeactivateConfirmDialog({
       });
       navigate('/login', { replace: true });
     } catch (err) {
+      if (reauthenticate(err)) return;
       const e = err as Error & { errorCode?: string };
       // 실패 시 처리중 상태를 비워(에러는 role="alert" 가 통지) 라이브영역 중복 통지를 피한다.
       setStatus(null);
@@ -153,29 +156,35 @@ function DeactivateConfirmDialog({
           void onSubmit();
         }}
       >
-        <div className="flex flex-col gap-[var(--s-1)]">
-          {/* CF7 (a11y HIGH-02): 필수 입력 표기 + tracking 토큰화(CF12). */}
-          <label
-            htmlFor="deactivate-password"
-            className="text-[length:var(--fs-12)] uppercase tracking-[var(--tracking-caps)] text-text-muted"
-          >
-            현재 비밀번호 (필수)
-          </label>
-          <input
-            id="deactivate-password"
-            ref={firstRef}
-            data-testid="deactivate-password"
-            type="password"
-            className="qf-input"
-            autoComplete="current-password"
-            required
-            aria-required="true"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={errorField === 'password'}
-            aria-describedby={errorField === 'password' ? 'deactivate-error' : undefined}
-          />
-        </div>
+        {identity ? (
+          <p className="text-[length:var(--fs-13)] text-text-muted">
+            본인 확인을 위해 다시 로그인할 수 있습니다. 돌아온 뒤 한 번 더 눌러 주세요.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-[var(--s-1)]">
+            {/* CF7 (a11y HIGH-02): 필수 입력 표기 + tracking 토큰화(CF12). */}
+            <label
+              htmlFor="deactivate-password"
+              className="text-[length:var(--fs-12)] uppercase tracking-[var(--tracking-caps)] text-text-muted"
+            >
+              현재 비밀번호 (필수)
+            </label>
+            <input
+              id="deactivate-password"
+              ref={firstRef}
+              data-testid="deactivate-password"
+              type="password"
+              className="qf-input"
+              autoComplete="current-password"
+              required
+              aria-required="true"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={errorField === 'password'}
+              aria-describedby={errorField === 'password' ? 'deactivate-error' : undefined}
+            />
+          </div>
+        )}
         {totpEnabled ? (
           <div className="flex flex-col gap-[var(--s-1)]">
             <label
@@ -234,7 +243,7 @@ function DeactivateConfirmDialog({
             data-testid="deactivate-confirm"
             className="qf-btn qf-btn--danger"
             disabled={
-              password.length === 0 ||
+              (!identity && password.length === 0) ||
               (totpEnabled && code.length !== TOTP_CODE_LENGTH) ||
               deactivate.isPending
             }

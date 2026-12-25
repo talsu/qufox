@@ -6,6 +6,7 @@ import {
   type ChangeEmailResponse,
 } from '@qufox/shared-types';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { LocalAuthGuard } from '../auth/identity/local-auth.guard';
 import { CurrentUser, CurrentUserPayload } from '../auth/decorators/current-user.decorator';
 import { DomainError } from '../common/errors/domain-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
@@ -23,7 +24,7 @@ const REFRESH_COOKIE = 'refresh_token';
  *
  * 둘 다 JWT 필요 + 현재 비번 재확인. rate-limit: change-password 10/15m · change-email 5/15m.
  */
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, LocalAuthGuard)
 @Controller('users/me')
 export class AccountSecurityController {
   constructor(

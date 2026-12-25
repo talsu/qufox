@@ -47,7 +47,7 @@ export class AccountLifecycleService {
   async deactivate(userId: string, currentPassword: string, totpCode?: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { passwordHash: true, isDeactivated: true },
+      select: { passwordHash: true },
     });
     if (!user) {
       throw new DomainError(ErrorCode.NOT_FOUND, 'user not found');
@@ -58,7 +58,18 @@ export class AccountLifecycleService {
     }
     // S77b 패턴 일관: 2FA 활성 사용자는 totpCode 재확인이 통과해야 비활성화할 수 있다(미활성이면 no-op).
     await this.twoFactor.assertCredentialChangeTotp(userId, totpCode);
+    await this.deactivateConfirmed(userId);
+  }
 
+  /** 본인 확인을 마친 뒤의 비활성화. 호출부가 비밀번호 또는 최근 재로그인을 먼저 확인한다. */
+  async deactivateConfirmed(userId: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isDeactivated: true },
+    });
+    if (!user) {
+      throw new DomainError(ErrorCode.NOT_FOUND, 'user not found');
+    }
     // 단일 트랜잭션: 상태 전환 + 해당 유저 RefreshToken 전체 삭제(세션 즉시 무효화). isDeactivated
     // 가 이미 true 면 deactivatedAt 을 갱신하지 않는다(멱등 — 복구창 시작 시점 보존).
     const now = new Date();

@@ -28,6 +28,8 @@ import {
 } from '@qufox/shared-types';
 import { WorkspacesService } from './workspaces.service';
 import { RateLimitService } from '../auth/services/rate-limit.service';
+import { IdentityService, identityEnabled } from '../auth/identity/identity.service';
+import { REFRESH_COOKIE } from '../auth/refresh-cookie';
 import { Roles } from './decorators/roles.decorator';
 import { AllowSoftDeleted } from './decorators/allow-soft-deleted.decorator';
 import { CurrentMember, CurrentMemberPayload } from './decorators/current-member.decorator';
@@ -42,6 +44,7 @@ export class WorkspacesController {
   constructor(
     private readonly workspaces: WorkspacesService,
     private readonly rateLimit: RateLimitService,
+    private readonly identity: IdentityService,
   ) {}
 
   @Post()
@@ -200,7 +203,16 @@ export class WorkspacesController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentMember() member: CurrentMemberPayload,
     @Body() body: unknown,
+    @Req() req: Request,
   ) {
+    if (identityEnabled()) {
+      const target = TransferOwnershipRequestSchema.pick({ toUserId: true }).safeParse(body);
+      if (!target.success) {
+        throw new DomainError(ErrorCode.VALIDATION_FAILED, target.error.message);
+      }
+      await this.identity.requireRecent(req.cookies?.[REFRESH_COOKIE], member.userId);
+      return this.workspaces.transferOwnership(id, member.userId, target.data.toUserId, null);
+    }
     const parsed = TransferOwnershipRequestSchema.safeParse(body);
     if (!parsed.success) {
       throw new DomainError(ErrorCode.VALIDATION_FAILED, parsed.error.message);

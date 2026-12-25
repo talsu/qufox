@@ -11,6 +11,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './features/auth/AuthProvider';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { identityLogin } from './features/auth/identity';
 import { ThemeProvider } from './design-system/theme/ThemeProvider';
 import { ToastViewport, TooltipProvider } from './design-system/primitives';
 import { useRealtimeConnection } from './features/realtime/useRealtimeConnection';
@@ -32,10 +33,14 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 // `.size-limit.cjs` for the per-chunk budgets enforced in CI.
 const Shell = lazy(() => import('./shell/Shell').then((m) => ({ default: m.Shell })));
 const LoginPage = lazy(() =>
-  import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+  identityLogin()
+    ? import('./features/auth/IdentityPages').then((m) => ({ default: m.IdentityLogin }))
+    : import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
 const SignupPage = lazy(() =>
-  import('./features/auth/SignupPage').then((m) => ({ default: m.SignupPage })),
+  identityLogin()
+    ? import('./features/auth/IdentityPages').then((m) => ({ default: m.IdentitySignup }))
+    : import('./features/auth/SignupPage').then((m) => ({ default: m.SignupPage })),
 );
 // task-078 P2-acl: 패밀리 SSO RP 접근 승인 관리(관리자 전용).
 const AdminSsoPage = lazy(() =>
@@ -535,10 +540,37 @@ export default function App(): JSX.Element {
                         <Route path="/login" element={<LoginPage />} />
                         <Route path="/signup" element={<SignupPage />} />
                         {/* S66 (FR-W05b): 메일 인증 링크 랜딩(공개 — 미인증 토큰 처리). */}
-                        <Route path="/verify-email" element={<VerifyEmailLanding />} />
+                        <Route
+                          path="/verify-email"
+                          element={
+                            identityLogin() ? (
+                              <Navigate to="/login" replace />
+                            ) : (
+                              <VerifyEmailLanding />
+                            )
+                          }
+                        />
                         {/* AUTH-3 (FR-AUTH-40~44): 비밀번호 찾기/재설정(비로그인 공개 영역). */}
-                        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                        <Route path="/reset-password" element={<ResetPasswordPage />} />
+                        <Route
+                          path="/forgot-password"
+                          element={
+                            identityLogin() ? (
+                              <Navigate to="/login" replace />
+                            ) : (
+                              <ForgotPasswordPage />
+                            )
+                          }
+                        />
+                        <Route
+                          path="/reset-password"
+                          element={
+                            identityLogin() ? (
+                              <Navigate to="/login" replace />
+                            ) : (
+                              <ResetPasswordPage />
+                            )
+                          }
+                        />
                         <Route path="/invite/:code" element={<InviteAcceptPage />} />
                         <Route path="/w/new" element={<CreateWorkspacePage />} />
                         {/* S76 (FR-PS-18 · Fork A1): Layout Route — SettingsShell + <Outlet/>.

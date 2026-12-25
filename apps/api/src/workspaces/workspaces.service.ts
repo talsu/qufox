@@ -832,7 +832,8 @@ export class WorkspacesService {
     workspaceId: string,
     fromUserId: string,
     toUserId: string,
-    password: string,
+    // null: 호출부가 최근 재로그인을 이미 확인했다(Identity 로그인).
+    password: string | null,
   ) {
     if (fromUserId === toUserId) {
       throw new DomainError(
@@ -844,12 +845,14 @@ export class WorkspacesService {
     // 저장된 passwordHash 는 argon2 이므로 auth 와 동일한 PasswordService.verify 로
     // 검사한다. 불일치는 401(AUTH_INVALID_CREDENTIALS)로 거부한다 — 양도는 비가역적
     // 권한 이전이므로 세션 탈취만으로 실행되지 않도록 막는 보안 게이트다.
-    const actor = await this.prisma.user.findUnique({
-      where: { id: fromUserId },
-      select: { passwordHash: true },
-    });
-    if (!actor || !(await this.passwords.verify(actor.passwordHash, password))) {
-      throw new DomainError(ErrorCode.AUTH_INVALID_CREDENTIALS, 'password confirmation failed');
+    if (password !== null) {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: fromUserId },
+        select: { passwordHash: true },
+      });
+      if (!actor || !(await this.passwords.verify(actor.passwordHash, password))) {
+        throw new DomainError(ErrorCode.AUTH_INVALID_CREDENTIALS, 'password confirmation failed');
+      }
     }
     // task-013-A2 (task-033 closure): two concurrent transferOwnership
     // calls against the same workspace would interleave under the

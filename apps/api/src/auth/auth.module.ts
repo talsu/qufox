@@ -4,6 +4,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
+import { IdentityController } from './identity/identity.controller';
+import { IdentityService } from './identity/identity.service';
 import { AuthService } from './auth.service';
 import { PasswordService } from './services/password.service';
 import { TokenService } from './services/token.service';
@@ -43,9 +45,11 @@ import { UsersModule } from '../users/users.module';
   // prod/dev 환경에는 라우트 자체가 존재하지 않는다(컨트롤러 내부 2차 가드 별도).
   controllers: [
     AuthController,
+    IdentityController,
     ...(process.env.E2E_TEST_HOOKS === '1' ? [E2eTestHooksController] : []),
   ],
   providers: [
+    IdentityService,
     PasskeyService,
     AuthService,
     PasswordService,
@@ -71,6 +75,7 @@ import { UsersModule } from '../users/users.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
   exports: [
+    IdentityService,
     AuthService,
     TokenService,
     PasswordService,
