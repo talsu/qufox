@@ -67,25 +67,4 @@ spec:
                 name: qufox-web
                 port:
                   number: 80
----
-# sso.qufox.com: OIDC IdP — host 전체를 api로 (경로 변형 없음).
-# api의 vhost 미들웨어가 Host=sso.qufox.com일 때 oidc-provider로 라우팅하므로
-# Host 헤더 보존이 필수 (traefik은 기본적으로 보존한다).
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: qufox-sso
-  namespace: qufox
-spec:
-  ingressClassName: traefik
-  rules:
-    - host: sso.qufox.com
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: qufox-api
-                port:
-                  number: 3001
+# sso.qufox.com은 talsu/qufox-identity의 k8s/ingress.yaml이 처리한다 (2026-12-25 이전).
