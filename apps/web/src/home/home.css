@@ -1,4 +1,4 @@
-/* 공개 첫 페이지(home.html, en.html) 전용. 모양은 design.qufox.com 의 qf-hero, qf-showcase,
+/* 공개 첫 페이지(home.html, en.html, ja.html) 전용. 모양은 design.qufox.com 의 qf-hero, qf-showcase,
    qf-device, qf-site-footer 가 정하고, 여기는 문서 바탕과 상단 줄 맞춤만 둔다.
    메신저 화면은 이 파일을 불러오지 않는다. 중단점은 디자인 시스템과 같은 600/960px. */
 body {

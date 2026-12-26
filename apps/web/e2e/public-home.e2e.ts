@@ -44,6 +44,9 @@ test('raw HTML already carries the content in every language', async ({ request 
       'https://apps.apple.com/app/id6825101724',
       'https://den.qufox.com/',
       'href="https://coissue.com/"',
+      'href="https://design.qufox.com/"',
+      'href="#design"',
+      'id="design"',
       'mailto:contact@qufox.com',
       '862-29-02130',
       `rel="canonical" href="https://qufox.com${path}"`,
@@ -158,7 +161,7 @@ for (const colorScheme of ['dark', 'light'] as const)
             stage: Math.round(el.querySelector('.qf-device-stage')!.getBoundingClientRect().height),
           })),
         );
-        expect(sizes).toHaveLength(3);
+        expect(sizes).toHaveLength(4);
         expect(new Set(sizes.map((s) => JSON.stringify(s))).size).toBe(1);
         // 스크롤하지 않아도 세 서비스의 바로가기가 모두 보인다.
         const last = await page.locator('.qf-hero__link').last().boundingBox();

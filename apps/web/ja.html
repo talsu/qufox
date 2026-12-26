@@ -9,7 +9,7 @@
     <title>Qufox | アプリとウェブサービス</title>
     <meta
       name="description"
-      content="Qufoxはアプリとウェブサービスをつくっています。みんなで話せるQufoxメッセンジャー、家族と位置を共有するDen、韓国のコミュニティの話題をまとめるCoissueを運営しています。"
+      content="Qufoxはアプリとウェブサービスをつくっています。みんなで話せるQufoxメッセンジャー、家族と位置を共有するDen、韓国のコミュニティの話題をまとめるCoissueを運営し、デザインシステムも公開しています。"
     />
     <link rel="canonical" href="https://qufox.com/ja" />
     <link rel="alternate" hreflang="ko" href="https://qufox.com/" />
@@ -48,7 +48,7 @@
     <meta property="og:title" content="Qufox | アプリとウェブサービス" />
     <meta
       property="og:description"
-      content="Qufoxはアプリとウェブサービスをつくっています。みんなで話せるQufoxメッセンジャー、家族と位置を共有するDen、韓国のコミュニティの話題をまとめるCoissueを運営しています。"
+      content="Qufoxはアプリとウェブサービスをつくっています。みんなで話せるQufoxメッセンジャー、家族と位置を共有するDen、韓国のコミュニティの話題をまとめるCoissueを運営し、デザインシステムも公開しています。"
     />
     <meta property="og:image" content="https://qufox.com/brand-assets/png/og-qufox-ja.png" />
     <meta property="og:image:width" content="1200" />
@@ -98,7 +98,7 @@
             alt=""
           />
         </div>
-        <nav class="qf-hero__links" aria-label="サービス">
+        <nav class="qf-hero__links qf-hero__links--4" aria-label="サービス">
           <a class="qf-hero__link" href="#messenger"
             ><span class="qf-hero__link-name">Qufoxメッセンジャー</span
             ><span class="qf-hero__link-desc">話題ごとに<wbr />リアルタイムで<wbr />会話</span
@@ -128,6 +128,18 @@
             ><span class="qf-hero__link-name">Coissue</span
             ><span class="qf-hero__link-desc"
               >韓国の<wbr />複数の<wbr />コミュニティで<wbr />話題の<wbr />こと</span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg></a
+          ><a class="qf-hero__link" href="#design"
+            ><span class="qf-hero__link-name">デザインシステム</span
+            ><span class="qf-hero__link-desc">画面を<wbr />つくる<wbr />部品と<wbr />ルール</span
             ><svg
               viewBox="0 0 24 24"
               fill="none"
@@ -348,6 +360,77 @@
                 height="1672"
                 loading="lazy"
                 alt="生活に関する話題の要約と、取り上げたコミュニティ名を韓国語で表示するCoissueの画面"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="qf-container qf-container--wide qf-showcase qf-showcase--flip"
+        id="design"
+        aria-labelledby="design-title"
+      >
+        <div class="qf-showcase__copy">
+          <h2 class="qf-showcase__title" id="design-title">
+            <span class="qf-showcase__name"
+              >デザインシステム <span class="qf-tag qf-tag--outline">韓国語、英語</span></span
+            >Qufoxの<wbr />画面を<wbr />つくる<wbr />部品を<wbr />公開
+          </h2>
+          <p>Qufoxのアプリとウェブに共通の色、フォント、部品をまとめたサイトです。</p>
+          <ul class="qf-showcase__list">
+            <li>部品の実際の表示とHTMLの例を掲載</li>
+            <li>ライトテーマとダークテーマを切り替えて表示</li>
+            <li>同じ内容をAIツールが読める形でも公開</li>
+          </ul>
+          <div class="qf-showcase__actions">
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="https://design.qufox.com/"
+              >デザインシステムを見る</a
+            >
+          </div>
+          <p class="qf-showcase__note">登録なしで見られます。表示は韓国語と英語です。</p>
+        </div>
+        <div class="qf-device-stage">
+          <div class="qf-device qf-device--browser qf-device-stage__back">
+            <div class="qf-device__bar" aria-hidden="true">
+              <span class="qf-device__dot"></span><span class="qf-device__dot"></span
+              ><span class="qf-device__dot"></span
+              ><span class="qf-device__url">design.qufox.com</span>
+            </div>
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/design-en-web-dark.webp"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                alt=""
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/design-en-web-light.webp"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                alt=""
+              />
+            </div>
+          </div>
+          <div class="qf-device qf-device--phone qf-device-stage__front">
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/design-en-phone-dark.webp"
+                width="770"
+                height="1672"
+                loading="lazy"
+                alt="週ごとの指標をグラフで示すデザインシステムの例。表示は英語です。"
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/design-en-phone-light.webp"
+                width="770"
+                height="1672"
+                loading="lazy"
+                alt="週ごとの指標をグラフで示すデザインシステムの例。表示は英語です。"
               />
             </div>
           </div>
