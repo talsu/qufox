@@ -20,12 +20,16 @@ for (const { saved, device, shown } of cases) {
     }, saved);
     const html = page.locator('html');
 
-    await page.route('**/src/main.tsx*', (route) => route.abort());
+    // 파일로 불러오는 스크립트를 모두 막는다(dev 의 /src, 빌드본의 /assets). 인라인만 실행된다.
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.fallback(),
+    );
     await page.goto('/login');
+    await expect(page.locator('#root')).toBeEmpty();
     await expect(html).toHaveAttribute('data-theme', shown);
     await expect(html).toHaveCSS('color-scheme', shown);
 
-    await page.unroute('**/src/main.tsx*');
+    await page.unroute('**/*');
     await page.reload();
     await expect(page.getByTestId('login-submit')).toBeVisible();
     await expect(html).toHaveAttribute('data-theme', shown);
