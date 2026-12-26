@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { APP_HOME } from '../../lib/appHome';
 
 const CARD_STYLE = {
   background: 'var(--bg-elevated)',
@@ -51,10 +52,12 @@ export function InviteExpired({ workspaceName }: { workspaceName?: string }): JS
           초대 링크가 만료되었거나 유효하지 않습니다. 워크스페이스 관리자에게 새 링크를 요청하세요.
         </p>
         {workspaceName && (
-          <p className="mt-[var(--s-2)] text-[length:var(--fs-12)] text-text-muted">{workspaceName}</p>
+          <p className="mt-[var(--s-2)] text-[length:var(--fs-12)] text-text-muted">
+            {workspaceName}
+          </p>
         )}
         <Link
-          to="/"
+          to={APP_HOME}
           data-testid="invite-expired-home"
           className="qf-btn qf-btn--primary qf-btn--lg mt-[var(--s-7)] inline-flex w-full justify-center"
         >

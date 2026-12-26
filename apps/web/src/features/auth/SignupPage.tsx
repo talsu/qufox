@@ -6,6 +6,7 @@ import { SignupRequest, SignupRequestSchema } from '@qufox/shared-types';
 import { Button, Input, StrengthMeter } from '../../design-system/primitives';
 import { BrandMark } from '../../design-system/brand/BrandMark';
 import { useAuth } from './AuthProvider';
+import { APP_HOME } from '../../lib/appHome';
 
 export function SignupPage(): JSX.Element {
   const { signup } = useAuth();
@@ -24,7 +25,7 @@ export function SignupPage(): JSX.Element {
     setServerError(null);
     try {
       await signup(values);
-      navigate('/', { replace: true });
+      navigate(APP_HOME, { replace: true });
     } catch (e) {
       setServerError((e as Error).message);
     }

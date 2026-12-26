@@ -33,7 +33,7 @@ function renderAt(path: string): void {
           <Route path="privacy" element={<div data-testid="page-privacy">프라이버시</div>} />
           <Route path="advanced" element={<div data-testid="page-advanced">고급</div>} />
         </Route>
-        <Route path="/" element={<div data-testid="home">home</div>} />
+        <Route path="/app" element={<div data-testid="home">home</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -128,14 +128,14 @@ describe('SettingsShell (FR-PS-18)', () => {
   });
 
   it('Ctrl+, navigates to /settings/appearance', () => {
-    renderAt('/');
+    renderAt('/app');
     expect(screen.getByTestId('home')).toBeTruthy();
     fireEvent.keyDown(window, { key: ',', ctrlKey: true });
     expect(screen.getByTestId('page-appearance')).toBeTruthy();
   });
 
   it('Cmd+, (meta) also navigates to /settings/appearance', () => {
-    renderAt('/');
+    renderAt('/app');
     fireEvent.keyDown(window, { key: ',', metaKey: true });
     expect(screen.getByTestId('page-appearance')).toBeTruthy();
   });

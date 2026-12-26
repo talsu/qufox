@@ -24,7 +24,7 @@ describe('InviteExpired (FR-W21)', () => {
       ),
     ).toBeTruthy();
     const home = screen.getByTestId('invite-expired-home') as HTMLAnchorElement;
-    expect(home.getAttribute('href')).toBe('/');
+    expect(home.getAttribute('href')).toBe('/app');
   });
 
   it('workspaceName 이 주어지면 함께 표기한다', () => {

@@ -17,8 +17,7 @@
     <link rel="alternate" hreflang="ja" href="https://qufox.com/ja" />
     <link rel="alternate" hreflang="x-default" href="https://qufox.com/" />
     <script>
-      // 다른 사이트의 링크로 들어오면 브라우저가 로그인 쿠키(SameSite=Strict)를 보내지 않아 서버가
-      // 로그인한 사람을 알아보지 못한다. 이 브라우저에서 메신저를 쓰던 사람이면 앱으로 다시 보낸다.
+      // 이 브라우저에서 메신저에 로그인해 둔 사람이면 화면을 그리기 전에 메신저(/app)로 보낸다.
       // /?home은 앱이 세션 만료를 확인하고 돌려보낸 주소라서 여기에 머문다.
       (function () {
         if (location.pathname !== '/') return;
@@ -29,7 +28,7 @@
         if (location.search === '?home') history.replaceState(null, '', '/' + location.hash);
         else if (signedIn) {
           document.documentElement.hidden = true;
-          location.replace('/?app');
+          location.replace('/app');
         }
       })();
     </script>

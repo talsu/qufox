@@ -15,6 +15,7 @@ import { identityLogin } from './features/auth/identity';
 import { ThemeProvider } from './design-system/theme/ThemeProvider';
 import { ToastViewport, TooltipProvider } from './design-system/primitives';
 import { useSignedInHint } from './features/auth/signedInHint';
+import { APP_HOME } from './lib/appHome';
 import { useRealtimeConnection } from './features/realtime/useRealtimeConnection';
 // 071-M2 E1: 반응형 분기 일원화 — 라우트 가드들의 matchMedia 1회 평가(회전/리사이즈
 // 미반응)를 Shell 과 동일한 구독형 훅으로 통일한다.
@@ -218,18 +219,19 @@ function ProtectedShellRoute(): JSX.Element {
   );
 }
 
-// 이 문서가 `/` 주소로 열렸는지. 앱 안에서 `/`로 이동한 경우와 구분한다.
-const openedAtRoot = window.location.pathname === '/' && window.location.search !== '?home';
+// 이 문서가 메신저의 첫 주소로 열렸는지. 앱 안에서 이동해 온 경우와 구분한다.
+const openedAtAppHome = window.location.pathname === APP_HOME || window.location.pathname === '/';
 
 /**
- * `/`: 로그인한 사람에게는 메신저. 쿠키는 있지만 세션이 끝난 사람이 `/`로 들어오면 공개 첫
- * 페이지로 보낸다(nginx.conf 참고). 쓰던 중 로그아웃하면 지금처럼 /login 으로 간다.
+ * `/app`: 로그인한 사람에게는 메신저. 세션이 끝난 사람이 이 주소로 들어오면 공개 홈페이지로
+ * 보낸다. `?home`은 홈페이지가 다시 이리로 보내지 않게 하는 표시다. 쓰던 중 로그아웃하면
+ * 지금처럼 /login 으로 간다.
  */
-function RootRoute(): JSX.Element {
+function AppHomeRoute(): JSX.Element {
   const { status } = useAuth();
   const wasSignedIn = useRef(false);
   if (status === 'authenticated') wasSignedIn.current = true;
-  const toHome = status === 'anonymous' && openedAtRoot && !wasSignedIn.current;
+  const toHome = status === 'anonymous' && openedAtAppHome && !wasSignedIn.current;
   useEffect(() => {
     if (toHome) window.location.replace('/?home');
   }, [toHome]);
@@ -317,7 +319,7 @@ function ProtectedMyProfileRoute(): JSX.Element {
 }
 
 // 071-M2 E3 (PRD §02 5탭): 모바일 전용 탭 라우트 가드 — 스레드/검색/나.
-// 데스크톱 동등 surface 는 셸 내부에 있으므로 비모바일은 '/' 로 폴백한다.
+// 데스크톱 동등 surface 는 셸 내부에 있으므로 비모바일은 첫 화면으로 폴백한다.
 function ProtectedMobileTabRoute({
   tab,
 }: {
@@ -327,7 +329,7 @@ function ProtectedMobileTabRoute({
   const isMobile = useIsMobile();
   if (status === 'loading') return <LoadingFallback />;
   if (status === 'anonymous') return <Navigate to="/login" replace />;
-  if (!isMobile) return <Navigate to="/" replace />;
+  if (!isMobile) return <Navigate to={APP_HOME} replace />;
   return (
     <Suspense fallback={<LoadingFallback />}>
       {tab === 'threads' ? (
@@ -653,7 +655,7 @@ export default function App(): JSX.Element {
                       bookmarks + existing deep-links keep working. */}
                         <Route path="/w/:slug/dm" element={<Navigate to="/dm" replace />} />
                         <Route path="/w/:slug/dm/:userId" element={<LegacyDmChatRedirect />} />
-                        <Route path="/" element={<RootRoute />} />
+                        <Route path={APP_HOME} element={<AppHomeRoute />} />
                         {/* S68 (FR-W04a): 이메일 직접 초대 수락. rawToken 은 URL fragment
                             (#token=…)로, opaque 자동수락은 쿼리(?opaque=…)로 들어온다. fragment
                             는 서버/nginx 로 전송되지 않아 access 로그에 평문이 남지 않는다
@@ -674,7 +676,7 @@ export default function App(): JSX.Element {
                       path from useParams()['*']. Reviewer flagged the
                       earlier 3-route version as likely to remount. */}
                         <Route path="/w/:slug/*" element={<ProtectedShellRoute />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
+                        <Route path="*" element={<Navigate to={APP_HOME} replace />} />
                       </Routes>
                     </VerificationGate>
                   </Suspense>

@@ -40,6 +40,7 @@ import {
 import { useCustomStatus, useSetCustomStatus } from '../presence/useCustomStatus';
 import { CustomStatusModal } from '../presence/CustomStatusModal';
 import { uploadAvatarBlob } from '../users/avatarUpload';
+import { APP_HOME } from '../../lib/appHome';
 
 /**
  * S73 (D14 / FR-PS-01·02·03 + FR-PS-18): 설정 > 프로필 탭(명시적 저장).
@@ -125,7 +126,7 @@ export function ProfileSettingsPage(): JSX.Element {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2">
         <p className="text-text-muted">프로필을 불러올 수 없습니다.</p>
-        <button type="button" className="qf-btn qf-btn--ghost" onClick={() => navigate('/')}>
+        <button type="button" className="qf-btn qf-btn--ghost" onClick={() => navigate(APP_HOME)}>
           홈으로
         </button>
       </div>

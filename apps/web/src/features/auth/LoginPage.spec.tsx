@@ -98,7 +98,7 @@ describe('LoginPage — ACCOUNT_DEACTIVATED 복구 CTA (FR-PS-16)', () => {
         password: 'Quanta-Beetle-Nebula-42!',
       }),
     );
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/', { replace: true }));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/app', { replace: true }));
   });
 
   it('일반 자격증명 오류는 복구 CTA 를 노출하지 않는다', async () => {

@@ -13,6 +13,7 @@ import { useAuth } from './AuthProvider';
 import { useReactivateAccount } from '../settings/useSecurity';
 // 072 백로그 S-H (N6-3): 강제 로그아웃 사유 1회 소비(만료/무효화 안내 배너).
 import { consumeSessionEndedReason, type SessionEndReason } from '../../lib/sessionEndNotice';
+import { APP_HOME } from '../../lib/appHome';
 
 export function LoginPage(): JSX.Element {
   const { login } = useAuth();
@@ -42,7 +43,8 @@ export function LoginPage(): JSX.Element {
     if (deactivated) reactivateRef.current?.focus();
   }, [deactivated]);
 
-  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/';
+  const from =
+    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? APP_HOME;
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);

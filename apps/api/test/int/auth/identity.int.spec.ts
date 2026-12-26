@@ -137,9 +137,10 @@ describe('Identity sign-in', () => {
 
   it('never redirects to another site', async () => {
     const user = await makeUser();
-    for (const from of ['//evil.test/', 'https://evil.test', '/\\evil.test', 'javascript:1'])
+    // `/`는 공개 홈페이지라서 로그인 뒤에 돌아갈 곳이 아니다. 메신저의 첫 화면으로 보낸다.
+    for (const from of ['//evil.test/', 'https://evil.test', '/\\evil.test', 'javascript:1', '/'])
       expect((await signIn(user, { query: 'from=' + encodeURIComponent(from) })).location).toBe(
-        WEB + '/',
+        WEB + '/app',
       );
   });
 
@@ -232,7 +233,7 @@ describe('Identity sign-in', () => {
     );
     expect((await attempt({})).status).toBe(204);
     expect((await signIn(user)).location).toContain('error=deactivated');
-    expect((await signIn(user, { query: 'restore=1' })).location).toBe(WEB + '/');
+    expect((await signIn(user, { query: 'restore=1' })).location).toBe(WEB + '/app');
     expect((await env.prisma.user.findUnique({ where: { id: user.id } }))?.isDeactivated).toBe(
       false,
     );

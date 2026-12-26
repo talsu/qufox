@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMyProfile, useUpdateProfile, type ProfileLink } from './useMyProfile';
 import { Icon } from '../../design-system/primitives';
+import { APP_HOME } from '../../lib/appHome';
 
 /**
  * task-047 iter4 (M3): Discord-parity profile page (read + edit).
@@ -43,7 +44,7 @@ export function MyProfilePage(): JSX.Element {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2">
         <p className="text-text-muted">프로필을 불러올 수 없습니다.</p>
-        <button type="button" className="qf-btn qf-btn--ghost" onClick={() => navigate('/')}>
+        <button type="button" className="qf-btn qf-btn--ghost" onClick={() => navigate(APP_HOME)}>
           홈으로
         </button>
       </div>

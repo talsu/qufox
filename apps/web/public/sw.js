@@ -30,12 +30,12 @@ function parsePayload(event) {
       title: typeof data.title === 'string' && data.title ? data.title : '새 알림',
       body: typeof data.body === 'string' ? data.body : '',
       icon: typeof data.icon === 'string' ? data.icon : '/brand-assets/icon-192.png',
-      url: typeof data.url === 'string' ? data.url : '/',
+      url: typeof data.url === 'string' ? data.url : '/app',
       tag: typeof data.tag === 'string' ? data.tag : undefined,
     };
   } catch (_err) {
     // JSON 이 아니면 평문 본문으로 폴백.
-    return { title: '새 알림', body: event.data.text(), url: '/' };
+    return { title: '새 알림', body: event.data.text(), url: '/app' };
   }
 }
 
@@ -53,7 +53,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/app';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {

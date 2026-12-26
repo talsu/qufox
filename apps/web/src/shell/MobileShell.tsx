@@ -45,6 +45,7 @@ import './mobile/mobile-touch-target.css';
 // 071-M5 H7/H13: 시트 등장 모션(enter-only) + compact 밀도 모바일 보강 —
 // DS 무수정 앱 레이어 보조 시트(전례: 위 kb-dodge/touch-target).
 import './mobile/mobile-sheet-motion.css';
+import { APP_HOME } from '../lib/appHome';
 
 /**
  * Task-024 mobile shell — qf-m-screen root, qf-m-topbar header,
@@ -522,7 +523,7 @@ export function MobileShell(): JSX.Element {
                         } catch {
                           /* noop */
                         }
-                        navigate('/');
+                        navigate(APP_HOME);
                       },
                       onError: () =>
                         pushToast({

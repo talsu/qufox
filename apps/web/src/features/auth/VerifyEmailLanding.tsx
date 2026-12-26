@@ -4,6 +4,7 @@ import { Button } from '../../design-system/primitives';
 import { BrandMark } from '../../design-system/brand/BrandMark';
 import { verifyEmailToken } from '../../lib/api';
 import { useAuth } from './AuthProvider';
+import { APP_HOME } from '../../lib/appHome';
 
 const CARD_STYLE = {
   background: 'var(--bg-elevated)',
@@ -156,7 +157,7 @@ export function VerifyEmailLanding(): JSX.Element {
                   data-testid="verify-landing-continue"
                   size="lg"
                   className="mt-[var(--s-7)] w-full"
-                  onClick={() => navigate('/', { replace: true })}
+                  onClick={() => navigate(APP_HOME, { replace: true })}
                 >
                   계속하기
                 </Button>

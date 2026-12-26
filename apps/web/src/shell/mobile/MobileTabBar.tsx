@@ -4,6 +4,7 @@ import { Icon } from '../../design-system/primitives';
 import type { IconName } from '../../design-system/primitives';
 import { cn } from '../../lib/cn';
 import { useActivityUnread } from '../../features/activity/useActivity';
+import { APP_HOME } from '../../lib/appHome';
 
 /**
  * 071-M2 E3 (A안 / PRD §02 / FR-IA-MOB-01): 고정 5탭 — 채팅·인박스·스레드·검색·나.
@@ -27,7 +28,7 @@ export type MobileTabKey = 'chat' | 'inbox' | 'threads' | 'search' | 'you';
 const LAST_CHAT_KEY = 'qf:lastChatPath';
 
 function isChatPath(pathname: string): boolean {
-  return pathname.startsWith('/w/') || pathname.startsWith('/dms') || pathname === '/';
+  return pathname.startsWith('/w/') || pathname.startsWith('/dms') || pathname === APP_HOME;
 }
 
 export function activeTabFor(pathname: string): MobileTabKey | null {
@@ -50,11 +51,11 @@ export function MobileTabBar(): JSX.Element {
 
   // 채팅 표면에 있는 동안 마지막 채팅 경로를 기록 — '채팅' 탭 복귀 목적지.
   useEffect(() => {
-    if (!isChatPath(location.pathname) || location.pathname === '/') return;
+    if (!isChatPath(location.pathname) || location.pathname === APP_HOME) return;
     try {
       sessionStorage.setItem(LAST_CHAT_KEY, location.pathname + location.search);
     } catch {
-      /* storage 불가 환경은 복귀만 '/' 폴백 */
+      /* storage 불가 환경은 복귀만 첫 화면으로 폴백 */
     }
   }, [location.pathname, location.search]);
 
@@ -65,7 +66,7 @@ export function MobileTabBar(): JSX.Element {
     } catch {
       last = null;
     }
-    navigate(last ?? '/');
+    navigate(last ?? APP_HOME);
   };
 
   return (

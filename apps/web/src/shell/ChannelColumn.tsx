@@ -26,6 +26,7 @@ import {
 } from '../features/workspaces/useWorkspaces';
 import { WorkspaceMembersModal } from '../features/workspaces/WorkspaceMembersModal';
 import { useNotifications } from '../stores/notification-store';
+import { APP_HOME } from '../lib/appHome';
 
 type Props = {
   workspace: Pick<Workspace, 'id' | 'name' | 'slug'>;
@@ -90,7 +91,7 @@ export function ChannelColumn({ workspace, activeChannelName }: Props): JSX.Elem
                   onSelect={async () => {
                     try {
                       await leaveMut.mutateAsync();
-                      navigate('/', { replace: true });
+                      navigate(APP_HOME, { replace: true });
                     } catch (err) {
                       notify({
                         variant: 'danger',

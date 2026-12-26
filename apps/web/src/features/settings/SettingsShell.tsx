@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useIsMobile } from '../../lib/useBreakpoint';
+import { APP_HOME } from '../../lib/appHome';
 
 /**
  * S76 (D14 / FR-PS-18): 설정 정보구조(IA) 셸 — Layout Route(Fork A1).
@@ -102,7 +103,7 @@ export function SettingsShell(): JSX.Element {
     return (
       <div className="qf-m-screen qf-m-screen--app" data-testid="settings-shell-mobile">
         <header className="qf-m-topbar">
-          <Link to="/" className="qf-m-topbar__back" aria-label="홈으로">
+          <Link to={APP_HOME} className="qf-m-topbar__back" aria-label="홈으로">
             ←
           </Link>
           <h1 className="qf-m-topbar__title">설정</h1>

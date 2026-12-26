@@ -37,14 +37,18 @@ const callbackUrl = () => webUrl() + '/api/auth/identity/callback';
 const random = () => randomBytes(32).toString('base64url');
 const sha256 = (value: string) => createHash('sha256').update(value).digest('base64url');
 
-/** Only paths on this site. Anything else becomes the home page. */
+/** The messenger's first screen. `/` is the public home page, so it is never a place to return to. */
+const APP_HOME = '/app';
+
+/** Only paths on this site. Anything else becomes the messenger's first screen. */
 export function safePath(from: unknown): string {
-  if (typeof from !== 'string' || !/^\/(?![/\\])/.test(from) || from.length > 1024) return '/';
+  if (typeof from !== 'string' || !/^\/(?![/\\])/.test(from) || from.length > 1024) return APP_HOME;
   try {
     const url = new URL(from, webUrl());
-    return url.origin === new URL(webUrl()).origin ? url.pathname + url.search : '/';
+    if (url.origin !== new URL(webUrl()).origin || url.pathname === '/') return APP_HOME;
+    return url.pathname + url.search;
   } catch {
-    return '/';
+    return APP_HOME;
   }
 }
 
@@ -52,7 +56,7 @@ export function safePath(from: unknown): string {
 export class SignInProblem extends Error {
   constructor(
     readonly reason: 'failed' | 'cancelled' | 'deactivated' | 'email_conflict',
-    readonly from = '/',
+    readonly from = APP_HOME,
   ) {
     super(reason);
   }

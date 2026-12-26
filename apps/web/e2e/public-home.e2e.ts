@@ -133,6 +133,35 @@ test('an ended session shows the home page once, without looping', async ({
   await expect(page).toHaveURL(`${baseURL}/`);
 });
 
+test('the messenger has its own address and never sends people in circles', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  // 방문자가 메신저 주소를 열면 홈페이지로 간다.
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/대화, 가족/);
+  await expect(page).toHaveURL(`${baseURL}/`);
+  await signIn(context);
+  await page.goto('/app');
+  await page.waitForURL(/\/dm(\/|$)/);
+  // 로그인 표시만 남고 세션은 사라진 브라우저: / → /app → / 에서 멈춘다.
+  await context.clearCookies();
+  const opened: string[] = [];
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) opened.push(new URL(r.url()).pathname);
+  });
+  await page.goto('/').catch(() => undefined);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/대화, 가족/);
+  await expect(page).toHaveURL(`${baseURL}/`);
+  await page.waitForLoadState('networkidle');
+  expect(opened).toEqual(['/', '/app', '/']);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/대화, 가족/);
+  await page.waitForLoadState('networkidle');
+  expect(opened).toEqual(['/', '/app', '/', '/']);
+});
+
 test('other addresses still open the app', async ({ page }) => {
   await page.goto('/invite/no-such-invite');
   await expect(page.locator('#root')).toBeAttached();

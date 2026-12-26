@@ -6,6 +6,7 @@ import { BrandMark } from '../../design-system/brand/BrandMark';
 import { apiRequest } from '../../lib/api';
 import { consumeSessionEndedReason, type SessionEndReason } from '../../lib/sessionEndNotice';
 import { accountUrl, signInUrl } from './identity';
+import { APP_HOME } from '../../lib/appHome';
 
 function Card({
   title,
@@ -68,7 +69,7 @@ export function IdentityLogin(): JSX.Element {
   const from =
     query.get('from') ??
     (previous?.pathname ? previous.pathname + (previous.search ?? '') : undefined) ??
-    '/';
+    APP_HOME;
   const problem = query.get('error') ?? '';
   const deactivated = problem === 'deactivated';
   const [ended] = useState<SessionEndReason | null>(() => consumeSessionEndedReason());
@@ -139,7 +140,7 @@ export function IdentitySignup(): JSX.Element | null {
     }
     setBusy(true);
     setError(null);
-    const from = new URLSearchParams(location.search).get('from') ?? '/';
+    const from = new URLSearchParams(location.search).get('from') ?? APP_HOME;
     const inviteCode = /^\/invite\/([^/?#]+)/.exec(from)?.[1];
     try {
       const done = await apiRequest<{ from: string }>('/auth/identity/complete', {
