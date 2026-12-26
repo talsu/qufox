@@ -1,11 +1,30 @@
 <!doctype html>
 <!-- Dark-first. Light is a [data-theme="light"] flip handled entirely
      inside design.qufox.com tokens.css — do NOT rebuild it per component. -->
-<html lang="ko" data-theme="dark">
+<html lang="ko" data-theme="dark" style="color-scheme: dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Qufox</title>
+    <!-- Must stay before every stylesheet: it sets the saved theme before the first paint.
+         Same rule as ThemeProvider.tsx — nothing saved means dark. -->
+    <script>
+      (function () {
+        var theme = 'dark';
+        try {
+          var saved = localStorage.getItem('qufox:theme');
+          if (
+            saved === 'light' ||
+            (saved === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
+          )
+            theme = 'light';
+        } catch (e) {
+          /* storage blocked: stay dark */
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
     <meta name="description" content="채널과 DM으로 실시간으로 대화하는 Qufox 메신저" />
 
     <!-- Fonts: the brand fonts (Pretendard Variable, Geist Mono) come with the

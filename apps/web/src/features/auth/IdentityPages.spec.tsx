@@ -35,6 +35,11 @@ it('keeps the invite link through sign-in and has no password field', () => {
   expect(document.querySelector('input')).toBeNull();
 });
 
+it('links the logo to the home page without being sent back to the app', () => {
+  show(<IdentityLogin />, '/login');
+  expect(screen.getByRole('link', { name: 'Qufox 홈' }).getAttribute('href')).toBe('/?home');
+});
+
 it('offers recovery for a deactivated account', () => {
   show(<IdentityLogin />, '/login?error=deactivated&from=/dm');
   expect(screen.getByRole('alert').textContent).toContain('비활성화된 계정');

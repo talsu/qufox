@@ -20,7 +20,7 @@ function Card({
   return (
     <main className="flex min-h-full items-center justify-center bg-background p-[var(--s-6)]">
       <section
-        className="w-full max-w-md p-[var(--s-9)]"
+        className="w-full max-w-md p-[var(--s-9)] [overflow-wrap:anywhere] [word-break:keep-all]"
         style={{
           background: 'var(--bg-elevated)',
           border: '1px solid var(--border)',
@@ -29,7 +29,15 @@ function Card({
         }}
       >
         <div className="mb-[var(--s-7)] flex flex-col items-center text-center">
-          <BrandMark variant="symbol" size={56} decorative className="mb-[var(--s-5)]" />
+          {/* `?home`: 로그인 표시가 남은 브라우저를 홈페이지가 /app 으로 되돌리지 않게 한다. */}
+          <a
+            href="/?home"
+            aria-label="Qufox 홈"
+            data-testid="login-home"
+            className="mb-[var(--s-5)]"
+          >
+            <BrandMark variant="symbol" size={56} decorative />
+          </a>
           <h1 className="text-[length:var(--fs-24)] font-semibold tracking-[var(--tracking-tight)] text-text-strong">
             {title}
           </h1>
@@ -95,7 +103,7 @@ export function IdentityLogin(): JSX.Element {
         </a>
         <a
           data-testid="identity-switch"
-          className="qf-btn qf-btn--ghost w-full"
+          className="qf-btn qf-btn--ghost w-full max-md:min-h-[var(--m-touch)]"
           href={signInUrl(from, { fresh: true })}
         >
           다른 계정으로 로그인
