@@ -55,6 +55,7 @@ test('iPhone WebKit: login, touch navigation, send and reload', async ({
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`iPhone WebKit: ${colorScheme} login layout survives rotation`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
+    await page.addInitScript(() => localStorage.setItem('qufox:theme', 'system'));
     await page.goto('/login');
     await expect(page.getByTestId('login-email')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
