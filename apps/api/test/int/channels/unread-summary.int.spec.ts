@@ -96,6 +96,46 @@ describe('unread summary + mark-read (task-010-B → S11 tuple cursor)', () => {
     expect(row.lastMessageAt).toBeTruthy();
   });
 
+  // previewUnreads 의 단위 시험은 $queryRaw 를 스텁해 SQL 문법 오류를 놓쳤다. 실제 DB 로 확인한다.
+  it('previews unread messages per channel, newest first', async () => {
+    const { workspaceId, owner, member } = await seedWorkspaceWithRoles(env.baseUrl);
+    const busy = await createChannel(workspaceId, owner.accessToken, 'busy');
+    const read = await createChannel(workspaceId, owner.accessToken, 'already-read');
+    await postMessage(workspaceId, busy.id, owner.accessToken, 'before');
+    await postMessage(workspaceId, read.id, owner.accessToken, 'seen');
+    for (const ch of [busy, read])
+      await request(env.baseUrl)
+        .post(`/workspaces/${workspaceId}/channels/${ch.id}/read`)
+        .set('origin', ORIGIN)
+        .set(bearer(member.accessToken))
+        .expect(204);
+    for (let i = 1; i <= 6; i += 1) {
+      vi.setSystemTime(new Date(`2025-01-01T00:00:0${i}Z`));
+      await postMessage(workspaceId, busy.id, owner.accessToken, `new-${i}`);
+    }
+
+    const res = await request(env.baseUrl)
+      .get(`/workspaces/${workspaceId}/unreads?limit=50`)
+      .set('origin', ORIGIN)
+      .set(bearer(member.accessToken));
+    expect(res.status).toBe(200);
+    const items = res.body.items as Array<{
+      channelId: string;
+      unreadCount: number;
+      messages: Array<{ preview: string; authorUsername: string }>;
+    }>;
+    expect(items.map((i) => i.channelId)).toEqual([busy.id]);
+    expect(items[0].unreadCount).toBe(6);
+    expect(items[0].messages.map((m) => m.preview)).toEqual([
+      'new-6',
+      'new-5',
+      'new-4',
+      'new-3',
+      'new-2',
+    ]);
+    expect(items[0].messages[0].authorUsername).toBe(owner.username);
+  });
+
   it('lights hasMention on explicit user mention', async () => {
     const { workspaceId, owner, member } = await seedWorkspaceWithRoles(env.baseUrl);
     const channel = await createChannel(workspaceId, owner.accessToken, 'mentions');

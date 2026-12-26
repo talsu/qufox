@@ -357,7 +357,7 @@ export class UnreadService {
         FROM unnest(${channelIds}::uuid[]) AS ch(cid)
         LEFT JOIN "UserChannelReadState" rs
           ON rs."userId" = ${userId}::uuid AND rs."channelId" = ch.cid
-        CROSS JOIN LATERAL (
+        JOIN LATERAL (
           SELECT m.id,
                  m."authorId"               AS author_id,
                  -- 072 S-I 리뷰(LOW): read-path(contentPlainV2 ?? contentPlain) 단일 출처 폴백 정합.
