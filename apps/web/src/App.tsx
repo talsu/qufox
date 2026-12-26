@@ -219,8 +219,9 @@ function ProtectedShellRoute(): JSX.Element {
   );
 }
 
-// 이 문서가 메신저의 첫 주소로 열렸는지. 앱 안에서 이동해 온 경우와 구분한다.
-const openedAtAppHome = window.location.pathname === APP_HOME || window.location.pathname === '/';
+// 이 문서가 메신저의 첫 주소로 열렸는지. 앱 안에서 이동해 온 경우와 구분한다. 홈페이지가 앞에 없는
+// 개발 서버에서는 `/`도 이 앱이 받으므로, `/`로 열린 문서는 다시 보내지 않고 /login 에서 멈춘다.
+const openedAtAppHome = window.location.pathname === APP_HOME;
 
 /**
  * `/app`: 로그인한 사람에게는 메신저. 세션이 끝난 사람이 이 주소로 들어오면 공개 홈페이지로
