@@ -63,6 +63,8 @@ describe('S76 settings (FR-PS-09) Zod', () => {
 
   it('Update schema is partial — empty object is valid', () => {
     expect(UpdateAppearanceSettingsSchema.safeParse({}).success).toBe(true);
+    // 응답 전용 필드는 보낼 수 없다.
+    expect(UpdateAppearanceSettingsSchema.safeParse({ themeChosen: true }).success).toBe(false);
     expect(UpdateAppearanceSettingsSchema.safeParse({ theme: 'LIGHT' }).success).toBe(true);
   });
 

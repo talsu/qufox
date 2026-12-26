@@ -55,6 +55,9 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 
 export const AppearanceSettingsSchema = z.object({
   theme: ThemeSchema,
+  // 사용자가 테마를 직접 골랐는지. false 면 클라가 theme 대신 브라우저 값(qufox:theme)을 따른다.
+  // 응답 전용이다. 이 필드가 없는 이전 API 의 응답은 고른 것으로 본다.
+  themeChosen: z.boolean().optional(),
   density: DensitySchema,
   chatFontSize: ChatFontSizeSchema,
   clock24h: z.boolean(),
@@ -65,7 +68,9 @@ export const AppearanceSettingsSchema = z.object({
 export type AppearanceSettings = z.infer<typeof AppearanceSettingsSchema>;
 
 // PATCH 부분 갱신 — 전달된 필드만 갱신. strict 로 비-화이트리스트 필드 거부.
-export const UpdateAppearanceSettingsSchema = AppearanceSettingsSchema.partial().strict();
+export const UpdateAppearanceSettingsSchema = AppearanceSettingsSchema.omit({ themeChosen: true })
+  .partial()
+  .strict();
 export type UpdateAppearanceSettings = z.infer<typeof UpdateAppearanceSettingsSchema>;
 
 /**

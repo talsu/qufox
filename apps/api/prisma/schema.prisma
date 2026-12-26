@@ -283,6 +283,8 @@ model UserSettings {
   //   theme=DARK · density=COZY · chatFontSize=15 · clock24h=true 가 기본값.
   // F-B2: clock24h 기본값은 true(24시간제) — 기존 사용자가 보던 동작 보존(회귀 방지).
   theme                       Theme           @default(DARK)
+  // 사용자가 theme 을 직접 골랐는지. 이 컬럼 전에 저장된 DARK 는 기본값과 구분되지 않아 false 다.
+  themeChosen                 Boolean         @default(false)
   density                     Density         @default(COZY)
   chatFontSize                Int             @default(15)
   clock24h                    Boolean         @default(true)

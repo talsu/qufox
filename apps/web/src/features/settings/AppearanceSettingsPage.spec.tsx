@@ -8,6 +8,10 @@ vi.mock('../../stores/notification-store', () => ({
   useNotifications: (sel: (s: { push: typeof pushMock }) => unknown) => sel({ push: pushMock }),
 }));
 
+vi.mock('../../design-system/theme/ThemeProvider', () => ({
+  useTheme: () => ({ preference: 'light' }),
+}));
+
 let current: AppearanceSettings;
 const mutateAsync = vi.fn();
 vi.mock('./useAppearanceSettings', () => ({
@@ -40,6 +44,16 @@ describe('AppearanceSettingsPage (FR-PS-09 · Fork B1)', () => {
   it('PATCHes theme immediately on radio change', () => {
     render(<AppearanceSettingsPage />);
     fireEvent.click(screen.getByTestId('appearance-theme-LIGHT'));
+    expect(mutateAsync).toHaveBeenCalledWith({ theme: 'LIGHT' });
+  });
+
+  it('shows the browser theme until one is chosen, and saves it when clicked', () => {
+    current = { ...current, themeChosen: false };
+    render(<AppearanceSettingsPage />);
+    const light = screen.getByTestId('appearance-theme-LIGHT') as HTMLInputElement;
+    expect(light.checked).toBe(true);
+    fireEvent.click(light);
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(mutateAsync).toHaveBeenCalledWith({ theme: 'LIGHT' });
   });
 

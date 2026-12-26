@@ -108,6 +108,7 @@ describe('S76 appearance + notif channels (int)', () => {
       .expect(200);
     expect(res.body).toEqual({
       theme: 'DARK',
+      themeChosen: false,
       density: 'COZY',
       chatFontSize: 15,
       clock24h: true, // F-B2: 기본 24시간제(회귀 방지)
@@ -131,6 +132,7 @@ describe('S76 appearance + notif channels (int)', () => {
       .expect(200);
     expect(res.body).toEqual({
       theme: 'LIGHT',
+      themeChosen: true,
       density: 'COZY', // 미전달 — default 보존
       chatFontSize: 18,
       clock24h: true, // F-B2: 미전달 — default(24시간제) 보존
@@ -154,11 +156,36 @@ describe('S76 appearance + notif channels (int)', () => {
       .expect(200);
     expect(res.body).toEqual({
       theme: 'SYSTEM',
+      themeChosen: true,
       density: 'COMPACT', // 보존
       chatFontSize: 15,
       clock24h: true, // 보존
       linkPreviewsEnabled: true, // S84c: 보존
     });
+  });
+
+  it('tells a chosen DARK from the default DARK', async () => {
+    const { token, userId } = await signup('appchosen');
+    const save = async (body: object): Promise<unknown> =>
+      (
+        await request(baseUrl)
+          .patch('/me/settings/appearance')
+          .set('authorization', `Bearer ${token}`)
+          .send(body)
+          .expect(200)
+      ).body;
+
+    // 다른 설정만 저장하면 theme 은 기본값일 뿐 고른 값이 아니다.
+    expect(await save({ density: 'COMPACT' })).toMatchObject({ theme: 'DARK', themeChosen: false });
+    expect(await save({ theme: 'DARK' })).toMatchObject({ themeChosen: true });
+    expect(await save({ density: 'COZY' })).toMatchObject({ themeChosen: true });
+
+    // 컬럼이 생기기 전에 저장된 LIGHT 는 고른 값이다.
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { theme: 'LIGHT', themeChosen: false },
+    });
+    expect(await save({ clock24h: false })).toMatchObject({ theme: 'LIGHT', themeChosen: true });
   });
 
   it('S84c (FR-RC19): round-trips linkPreviewsEnabled (default true → false)', async () => {

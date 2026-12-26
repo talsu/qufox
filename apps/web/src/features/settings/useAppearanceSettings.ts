@@ -22,13 +22,18 @@ import { applyAppearanceToDOM, themeToPreference } from './applyAppearanceToDOM'
  * F-P1: applyAppearanceToDOM 은 값이 실제로 바뀐 경우에만 호출해 중복 적용을 피한다.
  */
 
+function sameThemeChoice(a: AppearanceSettings, b: AppearanceSettings): boolean {
+  return a.theme === b.theme && (a.themeChosen !== false) === (b.themeChosen !== false);
+}
+
 /** previous/next 의 시각 적용 대상(density/chatFontSize)이 동일하면 재적용을 건너뛴다(F-P1). */
 function applyIfChanged(
   prev: AppearanceSettings | undefined,
   next: AppearanceSettings,
   setPreference: (p: ReturnType<typeof themeToPreference>) => void,
 ): void {
-  if (!prev || prev.theme !== next.theme) {
+  // 계정에서 고른 적이 없으면 브라우저 값(qufox:theme)을 그대로 둔다.
+  if (next.themeChosen !== false && (!prev || !sameThemeChoice(prev, next))) {
     // 테마 단일 소유자(ThemeProvider)에 라우팅 — SYSTEM 은 prefers-color-scheme 라이브 추종.
     setPreference(themeToPreference(next.theme));
   }
@@ -63,7 +68,7 @@ export function useAppearanceSettings(enabled = true) {
 
 export function useUpdateAppearanceSettings() {
   const qc = useQueryClient();
-  const { setPreference } = useTheme();
+  const { preference, setPreference } = useTheme();
   return useMutation({
     mutationFn: (input: UpdateAppearanceSettings) =>
       apiRequest<AppearanceSettings>('/me/settings/appearance', {
@@ -77,19 +82,27 @@ export function useUpdateAppearanceSettings() {
         qc.getQueryData<AppearanceSettings>(qk.me.appearanceSettings()) ??
         useAppearanceStore.getState().settings ??
         DEFAULT_APPEARANCE;
-      const optimistic: AppearanceSettings = { ...previous, ...input };
+      const optimistic: AppearanceSettings = {
+        ...previous,
+        ...input,
+        ...(input.theme !== undefined && { themeChosen: true }),
+      };
       qc.setQueryData(qk.me.appearanceSettings(), optimistic);
       applyIfChanged(previous, optimistic, setPreference);
       useAppearanceStore.getState().set(optimistic);
-      return { previous };
+      return { previous, preference };
     },
-    onError: (_err, _input, ctx) => {
+    onError: (_err, input, ctx) => {
       // 실패 → 직전 값으로 되돌린다(낙관적 revert). 호출부가 별도 토스트를 띄운다.
       const previous = ctx?.previous;
       if (previous) {
         const current = qc.getQueryData<AppearanceSettings>(qk.me.appearanceSettings());
         qc.setQueryData(qk.me.appearanceSettings(), previous);
         applyIfChanged(current, previous, setPreference);
+        // 고른 적이 없던 계정이면 되돌릴 계정 값이 없으므로 저장 전 브라우저 값으로 되돌린다.
+        if (input.theme !== undefined && previous.themeChosen === false) {
+          setPreference(ctx.preference);
+        }
         useAppearanceStore.getState().set(previous);
       }
     },

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_FONT_SIZES, DEFAULT_APPEARANCE, type Density, type Theme } from '@qufox/shared-types';
 import { useNotifications } from '../../stores/notification-store';
+import { useTheme } from '../../design-system/theme/ThemeProvider';
 import { useAppearanceSettings, useUpdateAppearanceSettings } from './useAppearanceSettings';
 
 /**
@@ -32,6 +33,10 @@ export function AppearanceSettingsPage(): JSX.Element {
   const notify = useNotifications((s) => s.push);
 
   const settings = data ?? DEFAULT_APPEARANCE;
+  const { preference } = useTheme();
+  // 계정에서 고른 적이 없으면 지금 이 브라우저에 적용된 테마를 선택된 것으로 보여 준다.
+  const unchosen = data?.themeChosen === false;
+  const theme = unchosen ? (preference.toUpperCase() as Theme) : settings.theme;
 
   // F-H4 (a11y HIGH-04): 자동저장 성공 시 SR 에 "저장됨" 을 통지하는 라이브 영역 메시지.
   // DndSnoozeControl 선례를 따라 aria-live=polite + aria-atomic 영역에 갱신한다.
@@ -101,7 +106,7 @@ export function AppearanceSettingsPage(): JSX.Element {
             <label
               key={opt.value}
               className="flex cursor-pointer items-start gap-[var(--s-3)] rounded-[var(--r-md)] border border-border-subtle p-[var(--s-3)] data-[active=true]:border-[color:var(--accent)] data-[active=true]:bg-[color:var(--accent-subtle)]"
-              data-active={opt.value === settings.theme}
+              data-active={opt.value === theme}
             >
               {/* F-J1 (a11y MAJ-01): 명시 aria-label(opt.label 단독) 대신 aria-labelledby 로
                   라벨 + hint span 을 함께 접근명으로 묶는다(hint 누락 방지 — aria-label 은 hint 를
@@ -111,9 +116,13 @@ export function AppearanceSettingsPage(): JSX.Element {
                 aria-labelledby={`appearance-theme-${opt.value}-label appearance-theme-${opt.value}-hint`}
                 name="appearance-theme"
                 value={opt.value}
-                checked={opt.value === settings.theme}
+                checked={opt.value === theme}
                 disabled={update.isPending}
                 onChange={() => onTheme(opt.value)}
+                // 이미 선택돼 보이는 항목은 change 가 없다. 고른 적이 없으면 클릭을 선택으로 저장한다.
+                onClick={() => {
+                  if (unchosen && opt.value === theme) onTheme(opt.value);
+                }}
                 data-testid={`appearance-theme-${opt.value}`}
                 className="mt-[var(--s-1)]"
               />
