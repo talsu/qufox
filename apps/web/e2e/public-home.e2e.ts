@@ -151,10 +151,15 @@ for (const colorScheme of ['dark', 'light'] as const)
       await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
       for (const width of [360, 768, 1440]) {
         await page.setViewportSize({ width, height: width === 360 ? 640 : 900 });
+        // 웹 글꼴이 오기 전에는 시스템 글꼴의 폭으로 줄이 나뉘므로 글꼴을 기다린 뒤 잰다.
+        await page.evaluate(async () => {
+          document.body.getBoundingClientRect(); // 배치를 끝내야 필요한 글꼴을 요청하기 시작한다.
+          await document.fonts.ready;
+        });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         );
-        // 세 서비스는 어느 폭에서나 같은 크기로 보인다.
+        // 네 구역은 어느 폭에서나 같은 크기로 보인다.
         const sizes = await page.locator('.qf-showcase').evaluateAll((els) =>
           els.map((el) => ({
             width: Math.round(el.getBoundingClientRect().width),
@@ -163,7 +168,7 @@ for (const colorScheme of ['dark', 'light'] as const)
         );
         expect(sizes).toHaveLength(4);
         expect(new Set(sizes.map((s) => JSON.stringify(s))).size).toBe(1);
-        // 스크롤하지 않아도 세 서비스의 바로가기가 모두 보인다.
+        // 스크롤하지 않아도 바로가기 네 개가 모두 보인다.
         const last = await page.locator('.qf-hero__link').last().boundingBox();
         expect(last!.y + last!.height).toBeLessThanOrEqual(width === 360 ? 640 : 900);
       }
