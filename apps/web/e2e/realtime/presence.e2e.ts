@@ -40,7 +40,13 @@ test('realtime presence: online dot appears on sidebar as member connects', asyn
   await openChannel(pageA, `rtp-own-${stamp}@qufox.dev`, slug);
   const dot = pageA.getByTestId(`member-${memberUsername}`).locator('.qf-avatar__status');
   await expect(dot).toBeVisible();
-  await expect(dot).toHaveClass(/qf-avatar__status--online/, { timeout: 5_000 });
+  // 시험 서버는 5초만 활동이 없어도 자리비움으로 바꾸므로, 느린 서버에서는 A 의 화면이 열릴 때
+  // B 가 이미 자리비움이다. A 가 보고 있는 동안 B 를 다시 접속시켜 온라인으로 바뀌는지 본다.
+  // A 의 구독보다 먼저 접속하면 그 신호를 놓칠 수 있어 한 번 더 시도한다.
+  await expect(async () => {
+    await pageB.reload();
+    await expect(dot).toHaveClass(/qf-avatar__status--online/, { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
 
   await ctxA.close();
   await ctxB.close();
