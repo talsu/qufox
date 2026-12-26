@@ -30,17 +30,19 @@ type ThemeContextValue = {
 };
 
 const STORAGE_KEY = 'qufox:theme';
+// 고른 적이 없으면 다크다(모든 Qufox 서비스 공통). index.html 의 첫 스크립트와 같은 규칙이다.
+const DEFAULT_PREFERENCE: ThemePreference = 'dark';
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function readStoredPreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'system';
+  if (typeof window === 'undefined') return DEFAULT_PREFERENCE;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
   } catch {
     /* SSR/quota — ignore */
   }
-  return 'system';
+  return DEFAULT_PREFERENCE;
 }
 
 function systemPrefers(): ThemeName {
