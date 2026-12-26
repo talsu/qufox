@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- 로그인하지 않은 방문자가 보는 공개 첫 페이지. 메신저 앱(index.html)과 코드를 나누지 않는다.
-     한국어 home.html(주소 /), 영어 en.html(주소 /en)의 구성은 늘 같게 고친다.
+     한국어 home.html(주소 /), 영어 en.html(/en), 일본어 ja.html(/ja)의 구성은 늘 같게 고친다.
      누구에게 무엇을 줄지는 nginx.conf가 정한다. 배경: docs/tasks/080-public-home.md -->
 <html lang="ko" data-theme="dark">
   <head>
@@ -14,6 +14,7 @@
     <link rel="canonical" href="https://qufox.com/" />
     <link rel="alternate" hreflang="ko" href="https://qufox.com/" />
     <link rel="alternate" hreflang="en" href="https://qufox.com/en" />
+    <link rel="alternate" hreflang="ja" href="https://qufox.com/ja" />
     <link rel="alternate" hreflang="x-default" href="https://qufox.com/" />
     <script>
       // 다른 사이트의 링크로 들어오면 브라우저가 로그인 쿠키(SameSite=Strict)를 보내지 않아 서버가
@@ -88,8 +89,9 @@
       /></a>
       <div class="qf-navbar__spacer"></div>
       <nav class="qf-navbar__nav" aria-label="언어">
-        <a class="qf-navbar__link" lang="ko" hreflang="ko" href="/" aria-current="page">한국어</a>
-        <a class="qf-navbar__link" lang="en" hreflang="en" href="/en">English</a>
+        <a class="qf-navbar__link" lang="ko" hreflang="ko" href="/" aria-current="page">한국어</a
+        ><a class="qf-navbar__link" lang="en" hreflang="en" href="/en">English</a
+        ><a class="qf-navbar__link" lang="ja" hreflang="ja" href="/ja">日本語</a>
       </nav>
       <a class="qf-btn qf-btn--secondary qf-btn--touch" href="/login">로그인</a>
     </header>

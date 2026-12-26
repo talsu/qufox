@@ -1,0 +1,402 @@
+<!doctype html>
+<!-- 로그인하지 않은 방문자가 보는 공개 첫 페이지. 메신저 앱(index.html)과 코드를 나누지 않는다.
+     한국어 home.html(주소 /), 영어 en.html(/en), 일본어 ja.html(/ja)의 구성은 늘 같게 고친다.
+     누구에게 무엇을 줄지는 nginx.conf가 정한다. 배경: docs/tasks/080-public-home.md -->
+<html lang="ja" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Qufox | アプリとウェブサービス</title>
+    <meta
+      name="description"
+      content="Qufoxはアプリとウェブサービスをつくっています。みんなで話せるQufoxメッセンジャー、家族と位置を共有するDen、韓国のコミュニティの話題をまとめるCoissueを運営しています。"
+    />
+    <link rel="canonical" href="https://qufox.com/ja" />
+    <link rel="alternate" hreflang="ko" href="https://qufox.com/" />
+    <link rel="alternate" hreflang="en" href="https://qufox.com/en" />
+    <link rel="alternate" hreflang="ja" href="https://qufox.com/ja" />
+    <link rel="alternate" hreflang="x-default" href="https://qufox.com/" />
+    <script>
+      (function (root) {
+        var pick = 'system';
+        try {
+          pick = localStorage.getItem('qufox:theme') || pick;
+        } catch (e) {}
+        if (pick !== 'light' && pick !== 'dark')
+          pick = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        root.dataset.theme = pick;
+        root.style.colorScheme = pick;
+      })(document.documentElement);
+    </script>
+    <link rel="preconnect" href="https://design.qufox.com" />
+    <link rel="stylesheet" href="https://design.qufox.com/fonts/brand-fonts.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/tokens.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/components.css" />
+    <link rel="stylesheet" href="/src/home/home.css" />
+
+    <link rel="icon" href="/brand-assets/png/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/brand-assets/png/favicon-16.png" sizes="16x16" type="image/png" />
+    <link rel="icon" href="/brand-assets/svg/fox-symbol-dark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/brand-assets/png/apple-touch-icon.png" />
+    <link rel="manifest" href="/brand-assets/site.webmanifest" />
+    <meta name="theme-color" content="#1E1B4B" />
+
+    <meta property="og:site_name" content="Qufox" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:url" content="https://qufox.com/ja" />
+    <meta property="og:title" content="Qufox | アプリとウェブサービス" />
+    <meta
+      property="og:description"
+      content="Qufoxはアプリとウェブサービスをつくっています。みんなで話せるQufoxメッセンジャー、家族と位置を共有するDen、韓国のコミュニティの話題をまとめるCoissueを運営しています。"
+    />
+    <meta property="og:image" content="https://qufox.com/brand-assets/png/og-qufox-ja.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header class="qf-navbar home-bar">
+      <a class="qf-navbar__brand home-brand" href="/ja"
+        ><img src="/brand-assets/svg/fox-symbol-dark.svg" width="32" height="32" alt="" /><img
+          class="qf-theme-img qf-theme-img--dark"
+          src="/brand-assets/svg/qufox-wordmark-light-on-dark.svg"
+          width="65"
+          height="24"
+          alt="Qufox" /><img
+          class="qf-theme-img qf-theme-img--light"
+          src="/brand-assets/svg/qufox-wordmark-dark-on-light.svg"
+          width="65"
+          height="24"
+          alt="Qufox"
+      /></a>
+      <div class="qf-navbar__spacer"></div>
+      <nav class="qf-navbar__nav" aria-label="言語">
+        <a class="qf-navbar__link" lang="ko" hreflang="ko" href="/">한국어</a
+        ><a class="qf-navbar__link" lang="en" hreflang="en" href="/en">English</a
+        ><a class="qf-navbar__link" lang="ja" hreflang="ja" href="/ja" aria-current="page"
+          >日本語</a
+        >
+      </nav>
+      <a class="qf-btn qf-btn--secondary qf-btn--touch" href="/login">ログイン</a>
+    </header>
+
+    <main>
+      <section class="qf-hero">
+        <div class="qf-hero__inner">
+          <div class="qf-hero__copy">
+            <h1 class="qf-hero__title">会話、<wbr />家族、<wbr />そして<wbr />今日の<wbr />話題</h1>
+            <p class="qf-hero__lede">
+              Qufoxは<wbr />アプリと<wbr />ウェブサービスを<wbr />つくり、<wbr />運営しています。
+            </p>
+          </div>
+          <img
+            class="qf-hero__fox"
+            src="/brand-assets/svg/fox-hero.svg"
+            width="320"
+            height="352"
+            alt=""
+          />
+        </div>
+        <nav class="qf-hero__links" aria-label="サービス">
+          <a class="qf-hero__link" href="#messenger"
+            ><span class="qf-hero__link-name">Qufoxメッセンジャー</span
+            ><span class="qf-hero__link-desc">話題ごとに<wbr />リアルタイムで<wbr />会話</span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg></a
+          ><a class="qf-hero__link" href="#den"
+            ><span class="qf-hero__link-name">Den</span
+            ><span class="qf-hero__link-desc"
+              >家族と<wbr />位置を<wbr />共有し、<wbr />一日を<wbr />振り返る</span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg></a
+          ><a class="qf-hero__link" href="#coissue"
+            ><span class="qf-hero__link-name">Coissue</span
+            ><span class="qf-hero__link-desc"
+              >韓国の<wbr />複数の<wbr />コミュニティで<wbr />話題の<wbr />こと</span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 12h16M14 6l6 6-6 6" /></svg
+          ></a>
+        </nav>
+      </section>
+
+      <section
+        class="qf-container qf-container--wide qf-showcase"
+        id="messenger"
+        aria-labelledby="messenger-title"
+      >
+        <div class="qf-showcase__copy">
+          <h2 class="qf-showcase__title" id="messenger-title">
+            <span class="qf-showcase__name"
+              >Qufoxメッセンジャー <span class="qf-tag qf-tag--outline">韓国語のみ</span></span
+            >話題ごとに<wbr />チャンネルを<wbr />分けて<wbr />話そう
+          </h2>
+          <p>
+            グループやチームのワークスペースをつくり、一緒に使う人を招待できます。メッセージはリアルタイムで届きます。
+          </p>
+          <ul class="qf-showcase__list">
+            <li>チャンネルでの会話、1対1とグループのDM</li>
+            <li>メッセージへの返信をまとめるスレッド</li>
+            <li>ファイルの添付と過去のメッセージの検索</li>
+          </ul>
+          <div class="qf-showcase__actions">
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="/login">メッセンジャーを開く</a>
+          </div>
+          <p class="qf-showcase__note">ブラウザーですぐに使えます。招待がなくても登録できます。</p>
+        </div>
+        <div class="qf-device-stage">
+          <div class="qf-device qf-device--browser qf-device-stage__back">
+            <div class="qf-device__bar" aria-hidden="true">
+              <span class="qf-device__dot"></span><span class="qf-device__dot"></span
+              ><span class="qf-device__dot"></span><span class="qf-device__url">qufox.com</span>
+            </div>
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/messenger-ja-web-dark.webp"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                alt=""
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/messenger-ja-web-light.webp"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                alt=""
+              />
+            </div>
+          </div>
+          <div class="qf-device qf-device--phone qf-device-stage__front">
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/messenger-ja-phone-dark.webp"
+                width="770"
+                height="1672"
+                loading="lazy"
+                alt="友人とハイキングの予定を立てるメッセンジャーの画面例。返信と添付ファイルが表示されています。"
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/messenger-ja-phone-light.webp"
+                width="770"
+                height="1672"
+                loading="lazy"
+                alt="友人とハイキングの予定を立てるメッセンジャーの画面例。返信と添付ファイルが表示されています。"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="qf-container qf-container--wide qf-showcase qf-showcase--flip"
+        id="den"
+        aria-labelledby="den-title"
+      >
+        <div class="qf-showcase__copy">
+          <h2 class="qf-showcase__title" id="den-title">
+            <span class="qf-showcase__name">Den</span
+            >登録した<wbr />場所に<wbr />家族が<wbr />着いたら<wbr />お知らせ
+          </h2>
+          <p>家族と位置を共有し、一日の移動を地図で振り返るアプリです。</p>
+          <ul class="qf-showcase__list">
+            <li>家族の今の居場所を地図と一覧で確認</li>
+            <li>その日の移動経路と立ち寄った場所を時間順に表示</li>
+            <li>共有する相手も、一時停止のタイミングも自分で選択</li>
+          </ul>
+          <div class="qf-showcase__actions">
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="https://den.qufox.com/ja"
+              >Denを開く</a
+            ><a
+              class="qf-btn qf-btn--secondary qf-btn--lg"
+              href="https://apps.apple.com/app/id6825101724"
+              >App Storeで入手</a
+            >
+          </div>
+          <p class="qf-showcase__note">位置は、お互いに同意したグループの中でだけ表示されます。</p>
+        </div>
+        <div class="qf-device-stage qf-device-stage--phones">
+          <div class="qf-device qf-device--phone qf-device-stage__back">
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/den-ja-timeline-dark.webp"
+                width="770"
+                height="1673"
+                loading="lazy"
+                alt="一日の移動経路と立ち寄った場所を時間順に示すDenの画面例"
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/den-ja-timeline-light.webp"
+                width="770"
+                height="1673"
+                loading="lazy"
+                alt="一日の移動経路と立ち寄った場所を時間順に示すDenの画面例"
+              />
+            </div>
+          </div>
+          <div class="qf-device qf-device--phone qf-device-stage__front">
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/den-ja-location-dark.webp"
+                width="770"
+                height="1673"
+                loading="lazy"
+                alt="架空の家族の居場所を地図と一覧で示すDenの画面例"
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/den-ja-location-light.webp"
+                width="770"
+                height="1673"
+                loading="lazy"
+                alt="架空の家族の居場所を地図と一覧で示すDenの画面例"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="qf-container qf-container--wide qf-showcase"
+        id="coissue"
+        aria-labelledby="coissue-title"
+      >
+        <div class="qf-showcase__copy">
+          <h2 class="qf-showcase__title" id="coissue-title">
+            <span class="qf-showcase__name"
+              >Coissue <span class="qf-tag qf-tag--outline">韓国語のみ</span></span
+            >複数の<wbr />コミュニティが<wbr />取り上げた<wbr />話題だけを
+          </h2>
+          <p>
+            韓国の複数のコミュニティで話題になったことをまとめ、元の投稿へ案内するサイトです。一つのコミュニティだけの話題は取り上げません。
+          </p>
+          <ul class="qf-showcase__list">
+            <li>AIによる短い要約と元の投稿へのリンク</li>
+            <li>コミュニティごとの反応の違いを比較</li>
+            <li>毎朝のブリーフィング、TelegramとRSSでも配信</li>
+          </ul>
+          <div class="qf-showcase__actions">
+            <a class="qf-btn qf-btn--primary qf-btn--lg" href="https://coissue.com/"
+              >Coissueを開く</a
+            >
+          </div>
+          <p class="qf-showcase__note">
+            登録なしで読めます。AIの要約は事実と異なる場合があります。
+          </p>
+        </div>
+        <div class="qf-device-stage">
+          <div class="qf-device qf-device--browser qf-device-stage__back">
+            <div class="qf-device__bar" aria-hidden="true">
+              <span class="qf-device__dot"></span><span class="qf-device__dot"></span
+              ><span class="qf-device__dot"></span><span class="qf-device__url">coissue.com</span>
+            </div>
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/coissue-web-dark.webp"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                alt=""
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/coissue-web-light.webp"
+                width="2560"
+                height="1600"
+                loading="lazy"
+                alt=""
+              />
+            </div>
+          </div>
+          <div class="qf-device qf-device--phone qf-device-stage__front">
+            <div class="qf-device__screen">
+              <img
+                class="qf-theme-img qf-theme-img--dark"
+                src="/src/home/img/coissue-phone-dark.webp"
+                width="770"
+                height="1672"
+                loading="lazy"
+                alt="生活に関する話題の要約と、取り上げたコミュニティ名を韓国語で表示するCoissueの画面"
+              /><img
+                class="qf-theme-img qf-theme-img--light"
+                src="/src/home/img/coissue-phone-light.webp"
+                width="770"
+                height="1672"
+                loading="lazy"
+                alt="生活に関する話題の要約と、取り上げたコミュニティ名を韓国語で表示するCoissueの画面"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="qf-site-footer" id="contact">
+      <div>
+        <div class="qf-site-footer__brand">
+          <img src="/brand-assets/svg/fox-symbol-dark.svg" width="32" height="32" alt="" /><img
+            class="qf-theme-img qf-theme-img--dark"
+            src="/brand-assets/svg/qufox-wordmark-light-on-dark.svg"
+            width="65"
+            height="24"
+            alt="Qufox"
+          /><img
+            class="qf-theme-img qf-theme-img--light"
+            src="/brand-assets/svg/qufox-wordmark-dark-on-light.svg"
+            width="65"
+            height="24"
+            alt="Qufox"
+          />
+        </div>
+        <dl class="qf-site-footer__facts">
+          <dt>屋号</dt>
+          <dd>Qufox</dd>
+          <dt>事業者登録番号（韓国）</dt>
+          <dd>862-29-02130</dd>
+          <dt>お問い合わせ</dt>
+          <dd><a href="mailto:contact@qufox.com">contact@qufox.com</a></dd>
+        </dl>
+      </div>
+      <nav class="qf-site-footer__groups" aria-label="利用規約とプライバシーポリシー">
+        <div>
+          <h2 class="qf-site-footer__title">Den</h2>
+          <ul class="qf-site-footer__links">
+            <li><a href="https://den.qufox.com/ja/terms">利用規約</a></li>
+            <li><a href="https://den.qufox.com/ja/privacy">プライバシーポリシー</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="qf-site-footer__title">Coissue（韓国語）</h2>
+          <ul class="qf-site-footer__links">
+            <li><a href="https://coissue.com/terms">利用規約</a></li>
+            <li><a href="https://coissue.com/privacy">プライバシーポリシー</a></li>
+          </ul>
+        </div>
+      </nav>
+    </footer>
+  </body>
+</html>

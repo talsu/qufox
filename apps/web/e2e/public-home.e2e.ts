@@ -13,7 +13,7 @@ async function signIn(context: BrowserContext): Promise<void> {
   });
 }
 
-test('raw HTML already carries the content in both languages', async ({ request }) => {
+test('raw HTML already carries the content in every language', async ({ request }) => {
   const pages = {
     '/': [
       'Qufox는 앱과 웹 서비스를 만들고 운영합니다',
@@ -26,6 +26,12 @@ test('raw HTML already carries the content in both languages', async ({ request 
       'Qufox Messenger',
       'lang="en"',
       'den.qufox.com/en"',
+    ],
+    '/ja': [
+      'Qufoxはアプリとウェブサービスをつくっています',
+      'Qufoxメッセンジャー',
+      'lang="ja"',
+      'den.qufox.com/ja"',
     ],
   };
   for (const [path, texts] of Object.entries(pages)) {
@@ -56,6 +62,7 @@ test('robots.txt and sitemap.xml are real files', async ({ request }) => {
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.headers()['content-type']).toContain('xml');
   expect(await sitemap.text()).toContain('<loc>https://qufox.com/en</loc>');
+  expect(await sitemap.text()).toContain('<loc>https://qufox.com/ja</loc>');
 });
 
 test('a visitor never downloads the messenger', async ({ page }) => {
@@ -68,6 +75,9 @@ test('a visitor never downloads the messenger', async ({ page }) => {
   await page.getByRole('link', { name: 'English' }).click();
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Group chat, family/);
+  await page.getByRole('link', { name: '日本語' }).click();
+  await expect(page).toHaveURL(/\/ja$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/会話、家族/);
   await page.waitForLoadState('networkidle');
   expect(scripts).toEqual([]);
 });
@@ -129,7 +139,7 @@ test('other addresses still open the app', async ({ page }) => {
 });
 
 for (const colorScheme of ['dark', 'light'] as const)
-  for (const path of ['/', '/en'])
+  for (const path of ['/', '/en', '/ja'])
     test(`${path} ${colorScheme}: fits every width, reads well and works by keyboard`, async ({
       page,
     }) => {

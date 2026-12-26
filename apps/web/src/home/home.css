@@ -34,3 +34,9 @@ a:focus-visible {
   text-decoration: underline;
   text-underline-offset: var(--s-2);
 }
+/* 휴대전화 상단에는 링크 두 개까지만 들어간다. 지금 보고 있는 언어를 빼고 갈 수 있는 언어만 둔다. */
+@media (max-width: 600px) {
+  .home-bar .qf-navbar__link[aria-current] {
+    display: none;
+  }
+}
