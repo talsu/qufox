@@ -41,7 +41,7 @@
 - 모든 API input: class-validator + shared Zod (contract는 `packages/shared-types`)
 - 도메인 에러 계층 + errorCode enum + HttpException 변환 필터
 - 구조화 로그 + traceId 전파. 시크릿 커밋 금지 (gitleaks 강제)
-- UI는 design.qufox.com 롤링 CSS 직접 참조가 원본, raw hex/px/shadow 금지. 대화/문서는
+- UI는 design.qufox.com CSS 직접 참조가 원본(버전 고정), raw hex/px/shadow 금지. 대화/문서는
   항상 정중한 한국어(~합니다/~세요) (메모리 `feedback_design_system_source_of_truth`,
   `project_ds_extraction_showcase`, `feedback_polite_korean`, `feedback_korean_wording`)
 

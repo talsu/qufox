@@ -35,13 +35,15 @@
     <link href="https://design.qufox.com/fonts/brand-fonts.css" rel="stylesheet" />
 
     <!-- Design system — referenced directly from design.qufox.com (SSOT),
-         rolling latest (root /). DS releases propagate immediately; CORS-enabled.
+         pinned to one version. A new DS release applies only when this version
+         is raised here, in public/prd/index.html and in apps/api/src/oidc.
+         Fonts and brand assets stay unversioned.
          NOTE: icons.svg stays local (cross-origin SVG <use> is browser-blocked). -->
     <link rel="preconnect" href="https://design.qufox.com" />
-    <link rel="stylesheet" href="https://design.qufox.com/tokens.css" />
-    <link rel="stylesheet" href="https://design.qufox.com/components.css" />
-    <link rel="stylesheet" href="https://design.qufox.com/mobile.css" />
-    <link rel="stylesheet" href="https://design.qufox.com/icons.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/v0.65.0/tokens.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/v0.65.0/components.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/v0.65.0/mobile.css" />
+    <link rel="stylesheet" href="https://design.qufox.com/v0.65.0/icons.css" />
 
     <!-- Favicons -->
     <link rel="icon" href="/brand-assets/png/favicon-32.png" sizes="32x32" type="image/png" />
