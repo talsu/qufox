@@ -53,11 +53,18 @@ if [ "$missing" -ne 0 ]; then
   exit 1
 fi
 
-# Informational: SSOT reachability (does not hard-fail on transient network).
-for css in tokens.css components.css; do
-  # An unpublished version answers 200 with an HTML page, so print the type too.
-  code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "${CDN}/${css}" 2>/dev/null || echo "000")
-  echo "[ds-smoke] reachability ${CDN}/${css} -> ${code}"
+# The pinned version must be published. An unpublished one answers 200 with an HTML
+# page, so check the type. A network failure (000) or a 5xx is only reported.
+for css in tokens.css components.css mobile.css icons.css docs.css; do
+  reply=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' "${CDN}/${css}" 2>/dev/null) || reply="000"
+  echo "[ds-smoke] reachability ${CDN}/${css} -> ${reply}"
+  case "$reply" in
+    "200 text/css"* | 000* | 5*) ;;
+    *)
+      echo "[ds-smoke] FAIL: ${CDN}/${css} is not a published stylesheet"
+      exit 1
+      ;;
+  esac
 done
 
 echo "[ds-smoke] OK — DS stylesheets linked from ${CDN} in dist/index.html"
