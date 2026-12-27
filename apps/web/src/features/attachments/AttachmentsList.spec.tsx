@@ -58,9 +58,8 @@ describe('AttachmentsList (S56 D11 FR-AM-21/22)', () => {
         attachments={[att({ id: 'i1', kind: 'IMAGE', mime: 'image/png', altText: '풍경 사진' })]}
       />,
     );
-    await waitFor(() => expect(screen.getByRole('img')).toBeTruthy());
-    const img = screen.getByRole('img') as HTMLImageElement;
-    expect(img.getAttribute('alt')).toBe('풍경 사진');
+    // 로딩 자리표시도 role="img" 라서 실제 이미지는 alt 로 기다린다.
+    expect(await screen.findByAltText('풍경 사진')).toBeTruthy();
     expect(fetchAttachmentObjectUrl).toHaveBeenCalledWith('i1', 'download');
   });
 
@@ -94,8 +93,8 @@ describe('AttachmentsList (S56 D11 FR-AM-21/22)', () => {
         attachments={[att({ id: 'au1', kind: 'FILE', mime: 'audio/mpeg', originalName: 's.mp3' })]}
       />,
     );
-    await waitFor(() => expect(screen.getByTestId('attachment-audio-au1')).toBeTruthy());
-    const audio = screen.getByLabelText('s.mp3 오디오');
+    const audio = await screen.findByLabelText('s.mp3 오디오');
+    expect(screen.getByTestId('attachment-audio-au1')).toBeTruthy();
     expect(audio.tagName.toLowerCase()).toBe('audio');
   });
 
@@ -136,9 +135,9 @@ describe('AttachmentsList (S56 D11 FR-AM-21/22)', () => {
   // ── S58 (D11 · FR-AM-07/09): 단일 이미지 550px · 2장+ 모자이크 라우팅 ─────────
   it('이미지 1장 → 단일 ImageAttachment(max-width 550px), 그리드 미사용', async () => {
     render(<AttachmentsList attachments={[att({ id: 'i1', kind: 'IMAGE', mime: 'image/png' })]} />);
-    await waitFor(() => expect(screen.getByTestId('attachment-image-i1')).toBeTruthy());
+    const image = (await screen.findByAltText('file.pdf')) as HTMLImageElement;
+    expect(screen.getByTestId('attachment-image-i1')).toBeTruthy();
     expect(screen.queryByTestId('image-mosaic-grid')).toBeNull();
-    const image = screen.getByRole('img') as HTMLImageElement;
     // FR-AM-07: 인라인 단일 이미지 max-width 550px.
     expect(image.style.maxWidth).toBe('550px');
   });

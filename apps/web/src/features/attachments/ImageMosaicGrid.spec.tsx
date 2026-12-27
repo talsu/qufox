@@ -53,9 +53,9 @@ describe('ImageMosaicGrid (S58 D11 FR-AM-09)', () => {
     expect(screen.getByTestId('mosaic-cell-id-0')).toBeTruthy();
     expect(screen.getByTestId('mosaic-cell-id-1')).toBeTruthy();
     // 각 셀 이미지의 alt 가 렌더된다.
-    await waitFor(() => expect(screen.getAllByRole('img').length).toBe(2));
-    expect(screen.getByAltText('alt-0')).toBeTruthy();
-    expect(screen.getByAltText('alt-1')).toBeTruthy();
+    // 로딩 자리표시도 role="img" 라서 실제 이미지는 alt 로 기다린다.
+    expect(await screen.findByAltText('alt-0')).toBeTruthy();
+    expect(await screen.findByAltText('alt-1')).toBeTruthy();
   });
 
   it('3장 → 셀 3칸 + 좌측 큰 셀(index 0)이 row-span-2', () => {
@@ -114,8 +114,7 @@ describe('ImageMosaicGrid (S58 D11 FR-AM-09)', () => {
   it('onImageOpen 전달 시 셀 이미지 클릭 → 해당 index 로 호출(B-1: 트리거 element 동반)', async () => {
     const onImageOpen = vi.fn();
     render(<ImageMosaicGrid images={images(2)} onImageOpen={onImageOpen} />);
-    await waitFor(() => expect(screen.getAllByRole('img').length).toBe(2));
-    fireEvent.click(screen.getByAltText('alt-1'));
+    fireEvent.click(await screen.findByAltText('alt-1'));
     // B-1: index + 클릭된 트리거 button element 를 함께 넘깁니다.
     expect(onImageOpen).toHaveBeenCalledWith(1, expect.any(HTMLButtonElement));
   });
@@ -129,9 +128,9 @@ describe('ImageMosaicGrid (S58 D11 FR-AM-09)', () => {
 
   it('onImageOpen 미전달 시 셀 클릭/오버레이 클릭은 무동작(에러 없음)', async () => {
     render(<ImageMosaicGrid images={images(7)} />);
-    await waitFor(() => expect(screen.getAllByRole('img').length).toBe(5));
+    const image = await screen.findByAltText('alt-0');
     // 클릭해도 throw 하지 않는다.
-    expect(() => fireEvent.click(screen.getByAltText('alt-0'))).not.toThrow();
+    expect(() => fireEvent.click(image)).not.toThrow();
     // 오버레이는 disabled 라 클릭 핸들러가 없다.
     const overlay = screen.getByTestId('mosaic-overflow') as HTMLButtonElement;
     expect(overlay.disabled).toBe(true);
@@ -226,8 +225,8 @@ describe('ImageMosaicGrid (S58 D11 FR-AM-09)', () => {
 
   it('H-02: +N 오버레이로 가려진 5번째 셀 이미지는 접근성 트리에서 제거(alt 중복 방지)', async () => {
     render(<ImageMosaicGrid images={images(7)} />);
-    await waitFor(() => expect(fetchAttachmentObjectUrl).toHaveBeenCalled());
     const cell4 = screen.getByTestId('mosaic-cell-id-4');
+    await waitFor(() => expect(cell4.querySelector('img')).not.toBeNull());
     const hiddenImg = cell4.querySelector('img');
     // 가려진 셀 이미지는 alt="" + aria-hidden 으로 중복 노출되지 않는다.
     expect(hiddenImg?.getAttribute('alt')).toBe('');
