@@ -26,13 +26,35 @@ test('dark mode toggle + reload persistence', async ({ page, request }) => {
   await expect(page).toHaveURL(new RegExp(`/w/${slug}`));
 
   const html = page.locator('html');
-  const before = await html.getAttribute('data-theme');
-  await page.getByTestId('theme-toggle').click();
-  const after = await html.getAttribute('data-theme');
-  expect(after).not.toBe(before);
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: '테마: 다크' }).click();
+  await page.getByRole('menuitemradio', { name: '라이트' }).click();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(html).toHaveAttribute('data-theme', 'light');
 
   // Reload and verify persistence.
   await page.reload();
-  const persisted = await html.getAttribute('data-theme');
-  expect(persisted).toBe(after);
+  await expect(html).toHaveAttribute('data-theme', 'light');
+
+  // Keyboard: End picks the device theme, focus returns.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.getByRole('button', { name: '테마: 라이트' }).press('Enter');
+  await expect(page.getByRole('menuitemradio', { name: '다크' })).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: '테마: 기기 테마' })).toBeFocused();
+  await expect(html).toHaveAttribute('data-theme-choice', 'system');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).toHaveAttribute('data-theme', 'light');
+
+  // Settings: the same three choices, saved with the arrow keys.
+  await page.goto('/settings/appearance');
+  await expect(page.getByRole('radio', { name: '기기 테마' })).toBeChecked();
+  await page.getByRole('radio', { name: '기기 테마' }).press('ArrowLeft');
+  await expect(page.getByTestId('appearance-save-status')).toHaveText('저장됨');
+  await expect(page.getByRole('radio', { name: '라이트' })).toBeChecked();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('radio', { name: '다크' })).toBeChecked();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
 });

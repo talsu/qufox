@@ -56,10 +56,11 @@ function resolveTheme(pref: ThemePreference): ThemeName {
   return pref === 'system' ? systemPrefers() : pref;
 }
 
-function applyTheme(theme: ThemeName): void {
+function applyTheme(theme: ThemeName, preference: ThemePreference): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.dataset.theme = theme;
+  root.dataset.themeChoice = preference; // DS ThemeMenu 아이콘이 읽는다.
   root.style.colorScheme = theme;
 }
 
@@ -70,7 +71,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): JSX.
   useEffect(() => {
     const next = resolveTheme(preference);
     setResolved(next);
-    applyTheme(next);
+    applyTheme(next, preference);
   }, [preference]);
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): JSX.
     const handler = (): void => {
       const next = systemPrefers();
       setResolved(next);
-      applyTheme(next);
+      applyTheme(next, preference);
     };
     mql.addEventListener('change', handler);
     return () => mql.removeEventListener('change', handler);

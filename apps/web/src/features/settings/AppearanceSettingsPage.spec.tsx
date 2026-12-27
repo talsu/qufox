@@ -52,6 +52,9 @@ describe('AppearanceSettingsPage (FR-PS-09 · Fork B1)', () => {
     render(<AppearanceSettingsPage />);
     const light = screen.getByTestId('appearance-theme-LIGHT') as HTMLInputElement;
     expect(light.checked).toBe(true);
+    // 아이콘만 보이므로 설명은 화면 낭독기에 따로 연결한다.
+    const hint = document.getElementById(light.getAttribute('aria-describedby')!);
+    expect(hint?.textContent).toBe('밝은 배경.');
     fireEvent.click(light);
     expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(mutateAsync).toHaveBeenCalledWith({ theme: 'LIGHT' });
