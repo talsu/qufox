@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAT_FONT_SIZES, DEFAULT_APPEARANCE, type Density, type Theme } from '@qufox/shared-types';
 import { useNotifications } from '../../stores/notification-store';
+import { Icon } from '../../design-system/primitives';
+import { THEME_CHOICES } from '../../design-system/theme/themeChoices';
 import { useTheme } from '../../design-system/theme/ThemeProvider';
 import { useAppearanceSettings, useUpdateAppearanceSettings } from './useAppearanceSettings';
 
@@ -15,12 +17,6 @@ import { useAppearanceSettings, useUpdateAppearanceSettings } from './useAppeara
  * mobile·compact)이 추가돼 채팅 폰트 크기 슬라이더를 **활성화**한다. 변경 시 6단계(12~18)
  * 중 선택값을 저장하고 applyAppearanceToDOM 이 --fs-chat(rem 토큰 참조)을 즉시 주입한다.
  */
-
-const THEME_OPTIONS: ReadonlyArray<{ value: Theme; label: string; hint: string }> = [
-  { value: 'DARK', label: '다크', hint: '어두운 배경(기본).' },
-  { value: 'LIGHT', label: '라이트', hint: '밝은 배경.' },
-  { value: 'SYSTEM', label: '시스템', hint: '운영체제 설정을 따릅니다.' },
-];
 
 const DENSITY_OPTIONS: ReadonlyArray<{ value: Density; label: string; hint: string }> = [
   { value: 'COZY', label: '편안하게', hint: '여백이 넉넉한 기본 보기.' },
@@ -37,6 +33,7 @@ export function AppearanceSettingsPage(): JSX.Element {
   // 계정에서 고른 적이 없으면 지금 이 브라우저에 적용된 테마를 선택된 것으로 보여 준다.
   const unchosen = data?.themeChosen === false;
   const theme = unchosen ? (preference.toUpperCase() as Theme) : settings.theme;
+  const currentTheme = THEME_CHOICES.find((c) => c.value.toUpperCase() === theme)!;
 
   // F-H4 (a11y HIGH-04): 자동저장 성공 시 SR 에 "저장됨" 을 통지하는 라이브 영역 메시지.
   // DndSnoozeControl 선례를 따라 aria-live=polite + aria-atomic 영역에 갱신한다.
@@ -101,47 +98,43 @@ export function AppearanceSettingsPage(): JSX.Element {
         >
           테마
         </h2>
-        <div role="radiogroup" aria-label="테마" className="flex flex-col gap-[var(--s-2)]">
-          {THEME_OPTIONS.map((opt) => (
-            <label
-              key={opt.value}
-              className="flex cursor-pointer items-start gap-[var(--s-3)] rounded-[var(--r-md)] border border-border-subtle p-[var(--s-3)] data-[active=true]:border-[color:var(--accent)] data-[active=true]:bg-[color:var(--accent-subtle)]"
-              data-active={opt.value === theme}
-            >
-              {/* F-J1 (a11y MAJ-01): 명시 aria-label(opt.label 단독) 대신 aria-labelledby 로
-                  라벨 + hint span 을 함께 접근명으로 묶는다(hint 누락 방지 — aria-label 은 hint 를
-                  가린다). 래퍼 <label> 텍스트도 동일 텍스트라 정합한다. */}
-              <input
-                type="radio"
-                aria-labelledby={`appearance-theme-${opt.value}-label appearance-theme-${opt.value}-hint`}
-                name="appearance-theme"
-                value={opt.value}
-                checked={opt.value === theme}
-                disabled={update.isPending}
-                onChange={() => onTheme(opt.value)}
-                // 이미 선택돼 보이는 항목은 change 가 없다. 고른 적이 없으면 클릭을 선택으로 저장한다.
-                onClick={() => {
-                  if (unchosen && opt.value === theme) onTheme(opt.value);
-                }}
-                data-testid={`appearance-theme-${opt.value}`}
-                className="mt-[var(--s-1)]"
-              />
-              <span className="flex flex-col">
-                <span
-                  id={`appearance-theme-${opt.value}-label`}
-                  className="text-[length:var(--fs-14)] font-medium text-foreground"
-                >
-                  {opt.label}
-                </span>
-                <span
-                  id={`appearance-theme-${opt.value}-hint`}
-                  className="text-[length:var(--fs-12)] text-text-muted"
-                >
-                  {opt.hint}
-                </span>
-              </span>
-            </label>
-          ))}
+        <div className="flex flex-wrap items-center gap-[var(--s-4)]">
+          <fieldset className="qf-theme-switch">
+            <legend className="qf-sr-only">테마</legend>
+            {THEME_CHOICES.map((c) => {
+              const value = c.value.toUpperCase() as Theme;
+              return (
+                <label key={c.value} className="qf-theme-switch__item" title={c.label}>
+                  <input
+                    type="radio"
+                    name="appearance-theme"
+                    value={value}
+                    aria-label={c.label}
+                    checked={value === theme}
+                    // 저장 중에 disabled 로 두면 화살표로 옮기던 초점이 사라진다. 입력만 무시한다.
+                    aria-disabled={update.isPending}
+                    onChange={() => {
+                      if (!update.isPending) onTheme(value);
+                    }}
+                    // 이미 선택돼 보이는 항목은 change 가 없다. 고른 적이 없으면 클릭을 선택으로 저장한다.
+                    onClick={() => {
+                      if (unchosen && value === theme && !update.isPending) onTheme(value);
+                    }}
+                    data-testid={`appearance-theme-${value}`}
+                  />
+                  <Icon name={c.icon} />
+                </label>
+              );
+            })}
+          </fieldset>
+          <p
+            data-testid="appearance-theme-current"
+            aria-hidden="true"
+            className="text-[length:var(--fs-13)] text-text-muted"
+          >
+            <span className="font-medium text-foreground">{currentTheme.label}</span>{' '}
+            {currentTheme.hint}
+          </p>
         </div>
       </section>
 

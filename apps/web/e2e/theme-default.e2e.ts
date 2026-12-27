@@ -26,6 +26,7 @@ for (const { saved, device, shown } of cases) {
     );
     await page.goto('/login');
     await expect(page.locator('#root')).toBeEmpty();
+    await expect(html).toHaveAttribute('data-theme-choice', saved ?? 'dark');
     await expect(html).toHaveAttribute('data-theme', shown);
     await expect(html).toHaveCSS('color-scheme', shown);
 

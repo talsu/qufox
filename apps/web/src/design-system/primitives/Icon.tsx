@@ -28,6 +28,7 @@ export type IconName =
   | 'clock'
   | 'code'
   | 'compass'
+  | 'contrast'
   | 'copy'
   | 'crown'
   | 'dnd'

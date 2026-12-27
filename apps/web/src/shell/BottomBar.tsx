@@ -11,7 +11,7 @@ import {
   Icon,
   Tooltip,
 } from '../design-system/primitives';
-import { useTheme } from '../design-system/theme/ThemeProvider';
+import { ThemeMenu } from '../design-system/theme/ThemeMenu';
 import { useUI } from '../stores/ui-store';
 import { usePresenceStatus } from '../features/presence/usePresenceStatus';
 import type { PresenceStatus } from '../features/presence/presenceStatus';
@@ -28,7 +28,6 @@ const STATUS_LABEL: Record<PresenceStatus, string> = {
 
 export function BottomBar(): JSX.Element {
   const { user, logout } = useAuth();
-  const { resolved, toggle } = useTheme();
   const setOpenModal = useUI((s) => s.setOpenModal);
   const { status, setStatus, pending } = usePresenceStatus('online');
   const [statusOpen, setStatusOpen] = useState(false);
@@ -136,16 +135,7 @@ export function BottomBar(): JSX.Element {
       <CustomStatusModal open={customOpen} onOpenChange={setCustomOpen} />
 
       <div className="flex items-center gap-1">
-        <Tooltip label={resolved === 'dark' ? '라이트 모드' : '다크 모드'} side="top">
-          <button
-            data-testid="theme-toggle"
-            aria-label="테마 전환"
-            onClick={toggle}
-            className="qf-btn qf-btn--ghost qf-btn--icon qf-btn--sm"
-          >
-            <Icon name={resolved === 'dark' ? 'sun' : 'moon'} size="sm" />
-          </button>
-        </Tooltip>
+        <ThemeMenu />
         <Tooltip label="피드백 보내기" side="top">
           <button
             data-testid="feedback-open"

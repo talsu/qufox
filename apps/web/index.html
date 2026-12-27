@@ -11,6 +11,7 @@
     <script>
       (function () {
         var theme = 'dark';
+        var choice = 'dark';
         try {
           var saved = localStorage.getItem('qufox:theme');
           if (
@@ -18,10 +19,12 @@
             (saved === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
           )
             theme = 'light';
+          if (saved === 'light' || saved === 'system') choice = saved;
         } catch (e) {
           /* storage blocked: stay dark */
         }
         document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.themeChoice = choice;
         document.documentElement.style.colorScheme = theme;
       })();
     </script>
