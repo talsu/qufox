@@ -33,13 +33,14 @@ export class AppearanceSettingsService {
       where: { userId },
       select: {
         theme: true,
+        themeChosen: true,
         density: true,
         chatFontSize: true,
         clock24h: true,
         linkPreviewsEnabled: true,
       },
     });
-    if (!row) return { ...DEFAULT_APPEARANCE };
+    if (!row) return { ...DEFAULT_APPEARANCE, themeChosen: false };
     return this.toView(row);
   }
 
@@ -56,7 +57,9 @@ export class AppearanceSettingsService {
 
     if (patch.theme !== undefined) {
       update.theme = patch.theme as Theme;
+      update.themeChosen = true;
       create.theme = patch.theme as Theme;
+      create.themeChosen = true;
     }
     if (patch.density !== undefined) {
       update.density = patch.density as Density;
@@ -91,6 +94,7 @@ export class AppearanceSettingsService {
       create,
       select: {
         theme: true,
+        themeChosen: true,
         density: true,
         chatFontSize: true,
         clock24h: true,
@@ -102,6 +106,7 @@ export class AppearanceSettingsService {
 
   private toView(row: {
     theme: Theme;
+    themeChosen: boolean;
     density: Density;
     chatFontSize: number;
     clock24h: boolean;
@@ -112,6 +117,8 @@ export class AppearanceSettingsService {
     const parsed = ChatFontSizeSchema.safeParse(row.chatFontSize);
     return {
       theme: row.theme,
+      // LIGHT/SYSTEM 은 직접 골라야만 저장된다. DARK 는 기본값일 수 있어 기록이 있을 때만 고른 값이다.
+      themeChosen: row.themeChosen || row.theme !== 'DARK',
       density: row.density,
       chatFontSize: parsed.success ? parsed.data : DEFAULT_APPEARANCE.chatFontSize,
       clock24h: row.clock24h,
