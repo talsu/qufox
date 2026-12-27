@@ -32,6 +32,12 @@ spec:
               port: 80
             initialDelaySeconds: 5
             periodSeconds: 15
+          # 배포 때 Traefik이 옛 파드를 목록에서 빼기 전에 nginx가 먼저 꺼지면 502가 난다.
+          # 그사이 요청을 계속 받도록 종료를 잠시 미룬다.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
 ---
 apiVersion: v1
 kind: Service
