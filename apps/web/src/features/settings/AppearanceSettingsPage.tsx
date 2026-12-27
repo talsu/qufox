@@ -110,6 +110,7 @@ export function AppearanceSettingsPage(): JSX.Element {
                     name="appearance-theme"
                     value={value}
                     aria-label={c.label}
+                    aria-describedby={`appearance-theme-${value}-hint`}
                     checked={value === theme}
                     // 저장 중에 disabled 로 두면 화살표로 옮기던 초점이 사라진다. 입력만 무시한다.
                     aria-disabled={update.isPending}
@@ -123,6 +124,9 @@ export function AppearanceSettingsPage(): JSX.Element {
                     data-testid={`appearance-theme-${value}`}
                   />
                   <Icon name={c.icon} />
+                  <span id={`appearance-theme-${value}-hint`} className="qf-sr-only">
+                    {c.hint}
+                  </span>
                 </label>
               );
             })}
