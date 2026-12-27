@@ -98,8 +98,8 @@ function renderLogin(
 <link rel="preconnect" href="https://design.qufox.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://design.qufox.com/tokens.css">
-<link rel="stylesheet" href="https://design.qufox.com/components.css">
+<link rel="stylesheet" href="https://design.qufox.com/v0.65.0/tokens.css">
+<link rel="stylesheet" href="https://design.qufox.com/v0.65.0/components.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
   body { margin:0; min-height:100vh; background:var(--bg-app); display:flex; align-items:center; justify-content:center; padding:var(--s-6); }
@@ -172,8 +172,8 @@ export function renderNotApproved(clientId: string, reloginUri: string): string 
 <link rel="preconnect" href="https://design.qufox.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://design.qufox.com/tokens.css">
-<link rel="stylesheet" href="https://design.qufox.com/components.css">
+<link rel="stylesheet" href="https://design.qufox.com/v0.65.0/tokens.css">
+<link rel="stylesheet" href="https://design.qufox.com/v0.65.0/components.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
   body { margin:0; min-height:100vh; background:var(--bg-app); display:flex; align-items:center; justify-content:center; padding:var(--s-6); }
@@ -199,7 +199,7 @@ function renderOwnerConsent(uid: string, client: string): string {
   const product =
     client === 'hermes-lab-web' || client === 'hermes-owner-web' ? 'Hermes 웹' : 'Hermes Desktop';
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>로그인 유지 · Qufox</title>
-  <link rel="stylesheet" href="https://design.qufox.com/tokens.css"><link rel="stylesheet" href="https://design.qufox.com/components.css"></head>
+  <link rel="stylesheet" href="https://design.qufox.com/v0.65.0/tokens.css"><link rel="stylesheet" href="https://design.qufox.com/v0.65.0/components.css"></head>
   <body style="display:grid;place-items:center;min-height:100vh;background:var(--bg-app);padding:var(--s-5)"><main class="qf-card" style="max-width:28rem;padding:var(--s-6)">
   <h1 style="font-size:var(--fs-20)">${product} 로그인을 유지할까요?</h1><p>${escapeHtml(client)}</p>
   <p>이 기기에서 최대 30일 동안 다시 로그인하지 않고 대화 기록과 도구, 터미널에 접근할 수 있습니다. 본인이 사용하는 기기에서만 허용하세요.</p>
